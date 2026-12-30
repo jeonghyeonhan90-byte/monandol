@@ -1,0 +1,2047 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>모난돌 (MoNanDol) — 날카로운 시선으로, 법안을 읽다</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Noto Sans KR & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .modal-backdrop {
+      background-color: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+    }
+    .vote-bar-transition {
+      transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand Logo -->
+        <button onclick="switchView('all'); resetFilters();" class="flex items-center gap-2.5 group text-left">
+          <div class="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center shadow-sm group-hover:bg-blue-700 transition">
+            <!-- Faceted Geometric Stone (모난돌) SVG -->
+            <svg viewBox="0 0 24 24" class="w-5 h-5" aria-hidden="true">
+              <polygon points="8,3 17,4 21,11 16,20 6,19 3,11" fill="#ffffff" />
+              <polygon points="8,3 17,4 13,11 3,11" fill="#e2e8f0" />
+              <polygon points="17,4 21,11 16,20 13,11" fill="#cbd5e1" />
+              <polygon points="3,11 13,11 16,20 6,19" fill="#f8fafc" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-lg font-extrabold tracking-tight text-slate-900">모난돌</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">BETA</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-none hidden sm:block">날카로운 시선으로, 법안을 읽다</p>
+          </div>
+        </button>
+
+        <!-- Primary Navigation -->
+        <nav class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg w-fit">
+          <button data-nav="all" onclick="switchView('all', true)" class="nav-btn px-3 py-1.5 text-sm font-semibold rounded-md transition bg-white text-slate-900 shadow-sm">
+            전체 법안
+          </button>
+          <button data-nav="hot" onclick="switchView('hot', true)" class="nav-btn px-3 py-1.5 text-sm font-semibold rounded-md transition text-slate-600 hover:text-slate-900">
+            찬반 팽팽
+          </button>
+          <button data-nav="stats" onclick="switchView('stats', false)" class="nav-btn px-3 py-1.5 text-sm font-semibold rounded-md transition text-slate-600 hover:text-slate-900">
+            입법 현황 요약
+          </button>
+        </nav>
+
+        <!-- Search Input & Admin Mode Button -->
+        <div class="flex items-center gap-2 flex-1 sm:flex-none w-full sm:w-auto">
+          <div class="relative flex-1 sm:w-64" id="searchContainer">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              type="text"
+              id="searchInput"
+              oninput="handleSmartSearch()"
+              onfocus="handleSmartSearch()"
+              onkeydown="handleSearchKeydown(event)"
+              placeholder="의원명, 위원회, 법안명 검색..."
+              autocomplete="off"
+              class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 transition"
+            />
+            <!-- Smart Unified Search Dropdown -->
+            <div id="searchDropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto divide-y divide-slate-100"></div>
+          </div>
+          <button onclick="openAdminModal()" title="자동 업데이트 및 관리자 설정" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition shrink-0 shadow-sm">
+            <i data-lucide="settings-2" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span class="hidden sm:inline">관리자</span>
+            <span id="liveSyncDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+
+    <!-- Hero Banner -->
+    <section class="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 text-emerald-300 text-xs font-semibold mb-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          2026 제22대 국회 입법 중간 점검
+        </div>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">복잡한 법안, AI 1분 요약으로 한눈에</h1>
+        <p class="text-xs sm:text-sm text-slate-300 mt-1">위원회 계류 법안부터 본회의 통과, 시행 중인 법률까지 — 이해관계와 찬반 논리를 균형 있게 정리했습니다.</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="openCommitteeModal()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-slate-900 text-xs sm:text-sm font-bold hover:bg-slate-100 transition shadow-sm">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          위원회 배치도 보기
+        </button>
+      </div>
+    </section>
+
+    <!-- LIST VIEW (전체 법안 & 찬반 팽팽) -->
+    <section id="listView" class="space-y-4">
+      <!-- Hot / Tight Vote Banner -->
+      <div id="hotBanner" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="flame" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-rose-900">찬반 팽팽 법안 모아보기</h2>
+            <p class="text-xs text-rose-700">찬반 비율이 65:35 이내이거나 참여가 활발한 주요 쟁점 법안을 격차 순으로 정렬합니다.</p>
+          </div>
+        </div>
+        <button onclick="switchView('all')" class="px-3 py-1.5 text-xs font-bold bg-white text-rose-700 border border-rose-200 rounded-lg hover:bg-rose-100 transition shrink-0">
+          전체 법안으로 돌아가기
+        </button>
+      </div>
+
+      <!-- Filter Card -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+        <!-- Status Tabs -->
+        <div id="statusTabs" class="flex flex-wrap items-center gap-2"></div>
+
+        <!-- Dropdown Filters -->
+        <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100">
+          <!-- Term Filter -->
+          <div class="flex items-center gap-1.5">
+            <i data-lucide="calendar" class="w-4 h-4 text-slate-400"></i>
+            <select id="termFilter" onchange="render()" class="text-sm bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 font-medium text-slate-700 focus:outline-none focus:border-slate-400">
+              <option value="22">제22대 국회 (현재)</option>
+              <option value="21">제21대 국회</option>
+              <option value="20">제20대 국회</option>
+              <option value="all">전체 대수</option>
+            </select>
+          </div>
+
+          <!-- Committee Filter (17 Standing + 3 Special) -->
+          <div class="flex items-center gap-1.5">
+            <i data-lucide="landmark" class="w-4 h-4 text-slate-400"></i>
+            <select id="committeeFilter" onchange="render()" class="text-sm bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 font-medium text-slate-700 focus:outline-none focus:border-slate-400">
+              <option value="all">전체 위원회 (상임위 17 · 특위 3)</option>
+              <optgroup label="국회 상임위원회 (17개)">
+                <option value="국회운영위원회">국회운영위원회</option>
+                <option value="법제사법위원회">법제사법위원회</option>
+                <option value="정무위원회">정무위원회</option>
+                <option value="기획재정위원회">기획재정위원회</option>
+                <option value="교육위원회">교육위원회</option>
+                <option value="과학기술정보방송통신위원회">과학기술정보방송통신위원회</option>
+                <option value="외교통일위원회">외교통일위원회</option>
+                <option value="국방위원회">국방위원회</option>
+                <option value="행정안전위원회">행정안전위원회</option>
+                <option value="문화체육관광위원회">문화체육관광위원회</option>
+                <option value="농림축산식품해양수산위원회">농림축산식품해양수산위원회</option>
+                <option value="산업통상자원중소벤처기업위원회">산업통상자원중소벤처기업위원회</option>
+                <option value="보건복지위원회">보건복지위원회</option>
+                <option value="기후에너지환경노동위원회">기후에너지환경노동위원회</option>
+                <option value="국토교통위원회">국토교통위원회</option>
+                <option value="정보위원회">정보위원회</option>
+                <option value="여성가족위원회">여성가족위원회</option>
+              </optgroup>
+              <optgroup label="국회 특별위원회 (3개)">
+                <option value="예산결산특별위원회">예산결산특별위원회</option>
+                <option value="윤리특별위원회">윤리특별위원회</option>
+                <option value="연금개혁특별위원회">연금개혁특별위원회</option>
+              </optgroup>
+            </select>
+          </div>
+
+          <button onclick="openCommitteeModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs sm:text-sm font-semibold hover:bg-slate-800 transition">
+            <i data-lucide="users" class="w-4 h-4"></i>
+            위원회 구성원 보기
+          </button>
+
+          <!-- Sort Filter -->
+          <div class="flex items-center gap-1.5 sm:ml-auto">
+            <i data-lucide="arrow-up-down" class="w-4 h-4 text-slate-400"></i>
+            <select id="sortFilter" onchange="render()" class="text-sm bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 font-medium text-slate-700 focus:outline-none focus:border-slate-400">
+              <option value="latest">최신순</option>
+              <option value="votes">투표 참여순</option>
+              <option value="tight">찬반 팽팽순</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Unified Bills List Container -->
+      <div id="billsGrid" class="space-y-3"></div>
+    </section>
+
+    <!-- STATS VIEW (입법 현황 요약) -->
+    <section id="statsView" class="hidden space-y-5">
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">입법 현황 요약</h2>
+          <p class="text-xs text-slate-500 mt-0.5">각 항목을 클릭하면 해당 조건의 법안 리스트로 바로 이동합니다.</p>
+        </div>
+
+        <!-- 5 Summary Cards -->
+        <div id="statsCards" class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4"></div>
+
+        <!-- Breakdown Bars -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">입법 단계별 비율</h3>
+            <div id="statsStatusBars" class="space-y-2.5"></div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">위원회별 법안 수</h3>
+            <div id="statsCommitteeBars" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white mt-12">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div class="font-semibold text-slate-700">모난돌 (MoNanDol) · 시민 참여형 입법 커뮤니티</div>
+      <div class="flex items-center gap-3">
+        <span>본 프로토타입의 일부 데이터는 시연을 위한 샘플 데이터이며, 투표 및 설정은 브라우저에 자동 저장됩니다.</span>
+        <button id="footerAdminToggle" onclick="toggleAdminMode()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-700 underline underline-offset-2 shrink-0">관리자 전환</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bill Detail Modal -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop" onclick="if(event.target === this) closeModal()">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-4 bg-slate-50">
+        <div id="detailModalHeader"></div>
+        <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="detailModalBody" class="p-6 overflow-y-auto space-y-6"></div>
+    </div>
+  </div>
+
+  <!-- Committee Members U-Shaped Seating Chart Modal -->
+  <div id="committeeModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop" onclick="if(event.target === this) closeCommitteeModal()">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-4 bg-slate-50">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 text-white text-[11px] font-bold">위원회 배치도</span>
+            <span class="text-xs font-medium text-slate-500">제22대 국회 상임·특별위원회</span>
+          </div>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900">위원회 구성원 ㄷ자형 탁상 배치도</h2>
+        </div>
+        <button onclick="closeCommitteeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- Committee Tabs (Scrollable) -->
+        <div id="committeeModalTabs" class="flex items-center gap-1.5 overflow-x-auto pb-2"></div>
+
+        <!-- U-Shaped Layout -->
+        <div class="bg-slate-100 border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-5">
+          <!-- Chair Seat (Top Center) -->
+          <div class="flex justify-center">
+            <div id="chairSeat" class="w-full max-w-xs"></div>
+          </div>
+
+          <!-- Left Wing / Center Podium / Right Wing -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+            <div class="space-y-2">
+              <div class="text-[11px] font-bold text-blue-700 text-center">여당 위원석</div>
+              <div id="leftWingSeats" class="space-y-2"></div>
+            </div>
+            <div class="hidden md:flex flex-col items-center justify-center py-8 px-4 border-2 border-dashed border-slate-300 rounded-2xl bg-white/60 text-center">
+              <i data-lucide="mic" class="w-6 h-6 text-slate-400 mb-2"></i>
+              <div class="text-xs font-bold text-slate-600">발언대 · 증인석</div>
+              <div class="text-[11px] text-slate-400 mt-1">위원 명패를 클릭하면 하단에<br />프로필 및 주요 입법안이 표시됩니다.</div>
+            </div>
+            <div class="space-y-2">
+              <div class="text-[11px] font-bold text-red-700 text-center">야당 위원석</div>
+              <div id="rightWingSeats" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Selected Member Mini Profile Card -->
+        <div id="memberProfileCard" class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lawmaker Profile Card Modal -->
+  <div id="memberModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop" onclick="if(event.target === this) closeMemberModal()">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-600 text-white text-[11px] font-bold">의원 정보 카드</span>
+          <span id="memberSyncBadge" class="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">실시간 자동 업데이트 연동</span>
+        </div>
+        <button onclick="closeMemberModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="memberModalBody" class="p-6 overflow-y-auto space-y-5"></div>
+    </div>
+  </div>
+
+  <!-- Admin Mode Modal -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop" onclick="if(event.target === this) closeAdminModal()">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white">
+        <div class="flex items-center gap-2">
+          <i data-lucide="settings-2" class="w-4 h-4 text-emerald-400"></i>
+          <h2 class="text-base font-extrabold">관리자 모드 · 자동 업데이트 제어</h2>
+        </div>
+        <button onclick="closeAdminModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="adminModalBody" class="p-5 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-bold shadow-xl border border-slate-700"></div>
+
+  <script>
+    // =========================================================================
+    // Constants & Global State
+    // =========================================================================
+    const STATUS_CONFIG = {
+      pending: { tabLabel: '위원회 계류 (심사 중)', badge: 'bg-amber-50 text-amber-700 border border-amber-200', dot: 'bg-amber-500' },
+      passed: { tabLabel: '본회의 통과 (시행 대기)', badge: 'bg-blue-50 text-blue-700 border border-blue-200', dot: 'bg-blue-500' },
+      active: { tabLabel: '시행 중', badge: 'bg-emerald-50 text-emerald-700 border border-emerald-200', dot: 'bg-emerald-500' },
+      rejected: { tabLabel: '폐기·대안반영', badge: 'bg-slate-100 text-slate-600 border border-slate-200', dot: 'bg-slate-400' }
+    };
+
+    const PARTY_COLORS = {
+      '더불어민주당': { badge: 'bg-blue-50 text-blue-700 border-blue-200', bar: 'bg-blue-600' },
+      '국민의힘': { badge: 'bg-red-50 text-red-700 border-red-200', bar: 'bg-red-600' },
+      '조국혁신당': { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', bar: 'bg-emerald-600' },
+      '개혁신당': { badge: 'bg-orange-50 text-orange-700 border-orange-200', bar: 'bg-orange-500' },
+      '무소속': { badge: 'bg-slate-100 text-slate-700 border-slate-200', bar: 'bg-slate-500' }
+    };
+
+    const ALL_COMMITTEES = [
+      '국회운영위원회', '법제사법위원회', '정무위원회', '기획재정위원회', '교육위원회',
+      '과학기술정보방송통신위원회', '외교통일위원회', '국방위원회', '행정안전위원회',
+      '문화체육관광위원회', '농림축산식품해양수산위원회', '산업통상자원중소벤처기업위원회',
+      '보건복지위원회', '기후에너지환경노동위원회', '국토교통위원회', '정보위원회', '여성가족위원회',
+      '예산결산특별위원회', '윤리특별위원회', '연금개혁특별위원회'
+    ];
+
+    let currentNav = 'all';
+    let currentStatus = 'all';
+    let currentCommitteeTab = '정무위원회';
+    let selectedMember = null;
+    let activeBillId = null;
+    let isAdminMode = false;
+    try {
+      isAdminMode = localStorage.getItem('monandol_admin_mode') === 'true';
+    } catch (e) {}
+
+    let userVotes = {};
+    try {
+      userVotes = JSON.parse(localStorage.getItem('monandol_votes') || '{}');
+    } catch (e) {}
+
+    let autoUpdateConfig = {
+      bills: true,
+      committees: true,
+      memberPledges: true,
+      memberNewsSns: true,
+      lastSyncedAt: '2026-12-29 12:40'
+    };
+    try {
+      const savedAuto = JSON.parse(localStorage.getItem('monandol_auto_update') || 'null');
+      if (savedAuto) autoUpdateConfig = { ...autoUpdateConfig, ...savedAuto };
+    } catch (e) {}
+    // Lawmaker Profiles (Election Pamphlet, Fulfillment Rate, Military, Birth, Assets, Tax, Criminal, Office Contact, News/SNS/YouTube)
+    const LAWMAKER_PROFILES = {
+      '최민희': {
+        party: '더불어민주당', district: '경기 남양주시갑', terms: '재선', committee: '과학기술정보방송통신위원회',
+        birth: '1960년 12월 3일', military: '해당 없음 (여성)',
+        assets: '공직자윤리위원회 공개 내역 연동 (예시: 11억 4,200만 원)',
+        tax: '체납 없음 (납세 실적 정상)',
+        drunkDriving: '해당 없음',
+        criminalRecord: '없음 (공직선거 후보자 공개 기준)',
+        officePhone: '02-784-0000',
+        officeEmail: 'minhee.choi@assembly.go.kr',
+        photo: 'https://placehold.co/160x160/1e40af/ffffff?text=최민희',
+        fulfillmentRate: 74,
+        currentActivity: '제22대 전반기 국회 과학기술정보방송통신위원회 위원장 · AI 기본법 및 공영방송 지배구조 개선법 심사 주도',
+        pamphletTitle: '제22대 총선 선거 공보물 — 더 큰 남양주, 공정한 방송·AI 강국',
+        pledges: [
+          { title: '남양주 GTX-B 및 광역교통망 조기 착공 추진', status: '진행 중', progress: '국토부 기본계획 협의 완료 및 2026년 하반기 공정 점검 진행 중' },
+          { title: '방송통신 공정성 회복 및 공영방송 지배구조 개선', status: '완료', progress: '관련 개정안 상임위·본회의 의결 및 시행 절차 마무리' },
+          { title: 'AI 기본법 제정 및 지역 디지털 혁신 허브 조성', status: '진행 중', progress: 'AI 기본법 본회의 통과 완료, 후속 시행령 및 지역 허브 예산 협의 중' },
+          { title: '경춘선·중앙선 배차 간격 단축 및 환승 편의 개선', status: '진행 중', progress: '코레일·지자체 합동 수요조사 완료 및 증편안 검토 중' },
+          { title: '남양주 공공의료원 유치 및 응급의료 체계 강화', status: '진행 중', progress: '부지 타당성 검토 및 관계부처 협의 단계' },
+          { title: '화도·호평·평내 과밀학급 해소 및 학교 신설 지원', status: '완료', progress: '교육부 중앙투자심사 통과 및 학교 증축 예산 확보' },
+          { title: '반려동물 놀이터 및 생활체육공원 확충', status: '진행 중', progress: '실시설계 용역 발주 및 주민 의견 수렴 중' },
+          { title: '소상공인 디지털 전환 및 지역화폐 지원 확대', status: '진행 중', progress: '2026년 지역사랑상품권 국비 보조 예산 반영 완료' },
+          { title: '사이버보안·딥페이크 범죄 대응 전담 법제 강화', status: '진행 중', progress: '과방위 법안소위 심사 및 처벌 규정 보완 논의 중' },
+          { title: '기후위기 대응 친환경 대중교통 인프라 전환', status: '대기', progress: '2027년 신규 사업 반영을 위한 사전 기획 중' }
+        ],
+        news: [
+          { source: '뉴스', title: '최민희 과방위원장, "AI 안전·진흥 균형 입법 연내 마무리"', date: '2026-12-27', url: 'https://search.naver.com/search.naver?query=최민희+과방위원장+AI+기본법' },
+          { source: 'SNS(페이스북)', title: '남양주 주민 간담회 성료 — 교통 현안 점검 보고드립니다.', date: '2026-12-21', url: 'https://www.facebook.com/' },
+          { source: '유튜브', title: '[국회TV] 제22대 과방위 전체회의 주요 발언 모음', date: '2026-12-18', url: 'https://www.youtube.com/results?search_query=최민희+과방위' }
+        ]
+      },
+      '윤한홍': {
+        party: '국민의힘', district: '경남 창원시마산회원구', terms: '3선', committee: '정무위원회',
+        birth: '1962년 11월 1일', military: '육군 병장 만기전역 (군필)',
+        assets: '공직자윤리위원회 공개 내역 연동 (예시: 18억 9,500만 원)',
+        tax: '체납 없음 (납세 실적 정상)',
+        drunkDriving: '해당 없음',
+        criminalRecord: '없음 (공직선거 후보자 공개 기준)',
+        officePhone: '02-784-0001',
+        officeEmail: 'yhh.office@assembly.go.kr',
+        photo: 'https://placehold.co/160x160/dc2626/ffffff?text=윤한홍',
+        fulfillmentRate: 78,
+        currentActivity: '제22대 전반기 국회 정무위원회 위원장 · 기업구조조정 촉진법 연장 및 금융소비자 보호 입법 총괄',
+        pamphletTitle: '제22대 총선 선거 공보물 — 힘 있는 3선, 마산 경제 재도약',
+        pledges: [
+          { title: '기업구조조정 촉진법 연장 및 금융안정망 구축', status: '완료', progress: '기촉법 연장안 본회의 통과 및 금융위 후속 조치 완료' },
+          { title: '창원·마산 미래모빌리티·방산 특화단지 지원 확대', status: '진행 중', progress: '산업부 특화단지 국비 지원 예산 확보 및 기업 입주 협의 중' },
+          { title: '디지털금융 소비자 보호법 정비', status: '진행 중', progress: '정무위 소위 토론 진행 및 이해관계자 공청회 예정' },
+          { title: '창원교도소 이전 사업 조속 완료 및 부지 개발', status: '진행 중', progress: '부지 보상 절차 진행 및 법무부·창원시 협의 지속' },
+          { title: '마산자유무역지역 고도화 및 국비 지원 확대', status: '완료', progress: '고도화 사업 1차 예산 확보 및 기반시설 착공' },
+          { title: '남해고속도로 확장 및 광역교통 접근성 개선', status: '진행 중', progress: '타당성 재조사 대응 및 설계 반영 추진 중' },
+          { title: '지역 전통시장 아케이드 현대화 및 주차난 해소', status: '완료', progress: '중기부 공모 선정 및 공사 준공 완료' },
+          { title: '어르신 맞춤형 돌봄센터 및 경로당 환경 개선', status: '진행 중', progress: '권역별 리모델링 사업 순차 집행 중' },
+          { title: '청년 창업·기술 인재 정착 지원 패키지 확대', status: '진행 중', progress: '지역 대학 연계 장학·주거 지원안 협의 중' },
+          { title: '공정거래 법제 선진화로 대·중소기업 상생 유도', status: '대기', progress: '연구용역 결과 수렴 후 개정안 발의 예정' }
+        ],
+        news: [
+          { source: '뉴스', title: '윤한홍 정무위원장, 기촉법 4년 연장 대안 본회의 통과 이끌어', date: '2026-12-24', url: 'https://search.naver.com/search.naver?query=윤한홍+정무위원장' },
+          { source: 'SNS(블로그)', title: '2026년 하반기 마산회원구 의정보고서 요약 공유', date: '2026-12-19', url: 'https://blog.naver.com/' },
+          { source: '유튜브', title: '윤한홍 TV — 마산회원구 핵심 예산 확보 보고', date: '2026-12-12', url: 'https://www.youtube.com/results?search_query=윤한홍+정무위' }
+        ]
+      },
+      '강준현': {
+        party: '더불어민주당', district: '세종시을', terms: '재선', committee: '정무위원회',
+        birth: '1964년 8월 25일', military: '육군 병장 만기전역 (군필)',
+        assets: '공직자윤리위원회 공개 내역 연동 (예시: 9억 8,400만 원)',
+        tax: '체납 없음 (납세 실적 정상)',
+        drunkDriving: '해당 없음',
+        criminalRecord: '없음 (공직선거 후보자 공개 기준)',
+        officePhone: '02-784-0002',
+        officeEmail: 'jh.kang@assembly.go.kr',
+        photo: 'https://placehold.co/160x160/1e40af/ffffff?text=강준현',
+        fulfillmentRate: 81,
+        currentActivity: '제22대 전반기 국회 정무위원회 야당 간사 · 가맹사업법 개정안(가맹점주단체 등록제) 대표발의 및 통과',
+        pamphletTitle: '제22대 총선 선거 공보물 — 행정수도 완성, 민생 상생 경제',
+        pledges: [
+          { title: '가맹사업법 개정(가맹점주단체 등록제) 시행', status: '완료', progress: '대표발의 → 본회의 통과 → 2026년 12월 31일 시행 확정' },
+          { title: '국회 세종의사당 건립 및 광역철도 예산 확보', status: '진행 중', progress: '설계 예산 반영 완료 및 추진 일정 점검 중' },
+          { title: '소상공인 금융부담 완화 패키지 입법', status: '진행 중', progress: '정무위 법안소위 심사 및 금융위 협의 중' },
+          { title: '충청권 광역급행철도(CTX) 조기 추진 지원', status: '진행 중', progress: '민자적격성 조사 대응 및 지자체 공동 협력 중' },
+          { title: '세종시 조치원 원도심 도시재생 사업 활성화', status: '완료', progress: '도시재생 거점시설 준공 및 상권 활성화 프로그램 운영 중' },
+          { title: '세종 국가산업단지 스마트시티 기반 확충', status: '진행 중', progress: '기반시설 공사 진행 및 유망 기업 유치 활동 중' },
+          { title: '대통령 제2집무실 건립 근거 법령 후속 조치', status: '진행 중', progress: '기본계획 수립 및 관계기관 실무협의 진행' },
+          { title: '가상자산 이용자 보호 후속 입법 추진', status: '완료', progress: '2단계 입법 과제 정리 및 시행령 보완 완료' },
+          { title: '지역 농업인 직거래 판로 확대 및 재해보험 강화', status: '진행 중', progress: '농림부 지원사업 연계 및 지역 간담회 진행 중' }
+        ],
+        news: [
+          { source: '뉴스', title: '가맹점주단체 등록제 12월 말 본격 시행…강준현 의원 "상생 첫걸음"', date: '2026-12-28', url: 'https://search.naver.com/search.naver?query=강준현+가맹사업법' },
+          { source: 'SNS(인스타그램)', title: '세종시 전통시장 상인회와 연말 간담회 현장', date: '2026-12-22', url: 'https://www.instagram.com/' },
+          { source: '유튜브', title: '[인터뷰] 강준현 의원에게 듣는 2026 민생경제 과제', date: '2026-12-10', url: 'https://www.youtube.com/results?search_query=강준현+인터뷰' }
+        ]
+      },
+      '최형두': {
+        party: '국민의힘', district: '경남 창원시마산합포구', terms: '재선', committee: '과학기술정보방송통신위원회',
+        birth: '1962년 11월 7일', military: '육군 병장 만기전역 (군필)',
+        assets: '공직자윤리위원회 공개 내역 연동 (예시: 14억 1,000만 원)',
+        tax: '체납 없음 (납세 실적 정상)',
+        drunkDriving: '해당 없음',
+        criminalRecord: '없음 (공직선거 후보자 공개 기준)',
+        officePhone: '02-784-0003',
+        officeEmail: 'hd.choi@assembly.go.kr',
+        photo: 'https://placehold.co/160x160/dc2626/ffffff?text=최형두',
+        fulfillmentRate: 71,
+        currentActivity: '제22대 전반기 국회 과방위 여당 간사 · 첨단산업 R&D 특례법 및 AI 경쟁력 강화 소위 활동',
+        pamphletTitle: '제22대 총선 선거 공보물 — 초격차 기술강국, 활기찬 마산합포',
+        pledges: [
+          { title: '첨단산업 R&D 근로시간 유연화 및 지원 특별법', status: '진행 중', progress: '상임위 소위 심사 중 및 산업계 간담회 진행' },
+          { title: '마산해양신도시 디지털 자유무역지역 활성화', status: '진행 중', progress: '기반조성 및 기업 유치 협약 추진 중' },
+          { title: '지역 대학·기업 연계 AI 인재 양성 센터 확대', status: '완료', progress: '국비 공모 선정 및 교육과정 개설 완료' },
+          { title: '남부내륙철도·마산역 환승 허브 연계 강화', status: '진행 중', progress: '관계부처 실무 협의 및 예산 반영 추진' },
+          { title: '마산합포 어촌뉴딜 및 수산업 현대화 지원', status: '완료', progress: '항포구 정비 및 수산 가공시설 개선 완료' },
+          { title: '해양관광 레저 특구 조성 및 구도심 상권 회복', status: '진행 중', progress: '특구 지정 기본구상 수립 및 주민 설명회 진행' },
+          { title: '원전·방산 수출 중소기업 금융·보증 지원', status: '진행 중', progress: '수출보증 한도 확대 방안 협의 중' },
+          { title: '노후 주거지 정비 및 생활 안전 CCTV 확충', status: '완료', progress: '행정안전부 특교세 확보 및 설치 완료' }
+        ],
+        news: [
+          { source: '뉴스', title: '최형두 의원, "R&D 특례법 소위 심사 가속화 필요"', date: '2026-12-20', url: 'https://search.naver.com/search.naver?query=최형두+과방위' },
+          { source: 'SNS(페이스북)', title: '글로벌 반도체 연구개발 경쟁력 점검 포럼 발제문', date: '2026-12-16', url: 'https://www.facebook.com/' }
+        ]
+      },
+      '이해민': {
+        party: '조국혁신당', district: '비례대표', terms: '초선', committee: '과학기술정보방송통신위원회',
+        birth: '1973년 5월 11일', military: '해당 없음 (여성)',
+        assets: '공직자윤리위원회 공개 내역 연동 (예시: 21억 3,000만 원)',
+        tax: '체납 없음 (납세 실적 정상)',
+        drunkDriving: '해당 없음',
+        criminalRecord: '없음 (공직선거 후보자 공개 기준)',
+        officePhone: '02-784-0004',
+        officeEmail: 'hm.lee@assembly.go.kr',
+        photo: 'https://placehold.co/160x160/059669/ffffff?text=이해민',
+        fulfillmentRate: 69,
+        currentActivity: '제22대 국회 과학기술정보방송통신위원회 위원 · 디지털 주권 및 AI 신뢰 기반 법제 정비 활동',
+        pamphletTitle: '제22대 총선 선거 공보물 — 일과 삶의 균형, 디지털 주권 확립',
+        pledges: [
+          { title: '연차유급휴가 반일 분할 사용 및 불이익 금지 법제화', status: '진행 중', progress: '법안 발의 완료 및 노동계·경영계 의견 수렴 중' },
+          { title: '공공 소프트웨어·클라우드 생태계 공정 경쟁 강화', status: '진행 중', progress: '국정감사 시정 요구 및 제도 개선안 마련 중' },
+          { title: '과학기술 R&D 예산 안정적 확보 및 연구자 자율성 보장', status: '완료', progress: '2026년 기초연구 R&D 예산 증액 반영' },
+          { title: '글로벌 빅테크 플랫폼 독과점 방지 및 이용자 보호', status: '진행 중', progress: '국회 토론회 개최 및 관련 개정안 검토 중' },
+          { title: 'IT·SW 종사자 포괄임금제 오남용 방지 입법', status: '진행 중', progress: '실태조사 완료 및 입법 초안 검토 단계' },
+          { title: '공공데이터 개방 확대 및 스타트업 생태계 지원', status: '진행 중', progress: 'AI 학습용 공공데이터 품질 개선안 제안' },
+          { title: '디지털 격차 해소를 위한 고령층·취약계층 교육 확대', status: '완료', progress: '지자체 연계 디지털 배움터 예산 확보' },
+          { title: '여성 과학기술인 경력단절 예방 및 연구지원 강화', status: '진행 중', progress: '출산·육아 연구자 지원 특례 법안 협의 중' }
+        ],
+        news: [
+          { source: '뉴스', title: '이해민 의원, "반차 불이익 금지법으로 일·가정 양립 실질화"', date: '2026-12-15', url: 'https://search.naver.com/search.naver?query=이해민+의원' },
+          { source: 'SNS(X)', title: '연차 반일 분할 사용 관련 직장인 설문 결과 공개합니다.', date: '2026-12-12', url: 'https://x.com/' }
+        ]
+      }
+    };
+
+    // Committee Seating Data (U-Shaped)
+    const COMMITTEE_SEATING = {
+      '정무위원회': {
+        chair: { name: '윤한홍', role: '위원장', party: '국민의힘', district: '창원시마산회원구', terms: '3선', keyBillId: 'bill-22-ai-basic', keyBillTitle: '기업구조조정 촉진법 개정안' },
+        left: [
+          { name: '강준현', role: '간사', party: '더불어민주당', district: '세종시을', terms: '재선', keyBillId: 'bill-22-franchise', keyBillTitle: '가맹사업법 개정안 (가맹점주단체 등록제)' },
+          { name: '민병덕', role: '위원', party: '더불어민주당', district: '안양시동안구갑', terms: '재선', keyBillId: 'bill-22-franchise', keyBillTitle: '가맹사업법 개정안' }
+        ],
+        right: [
+          { name: '강민국', role: '간사', party: '국민의힘', district: '진주시을', terms: '재선', keyBillId: 'bill-22-pension', keyBillTitle: '국민연금법 모수개혁 논의' },
+          { name: '신장식', role: '위원', party: '조국혁신당', district: '비례대표', terms: '초선', keyBillId: 'bill-22-franchise', keyBillTitle: '온라인플랫폼 공정화법안' }
+        ]
+      },
+      '과학기술정보방송통신위원회': {
+        chair: { name: '최민희', role: '위원장', party: '더불어민주당', district: '남양주시갑', terms: '재선', keyBillId: 'bill-22-ai-basic', keyBillTitle: '인공지능(AI) 기본법안' },
+        left: [
+          { name: '김현', role: '간사', party: '더불어민주당', district: '안산시을', terms: '재선', keyBillId: 'bill-22-ai-basic', keyBillTitle: '인공지능(AI) 기본법안' },
+          { name: '이해민', role: '위원', party: '조국혁신당', district: '비례대표', terms: '초선', keyBillId: 'bill-22-ai-basic', keyBillTitle: '디지털 주권 및 AI 신뢰법안' }
+        ],
+        right: [
+          { name: '최형두', role: '간사', party: '국민의힘', district: '창원시마산합포구', terms: '재선', keyBillId: 'bill-22-ai-basic', keyBillTitle: '첨단산업 R&D 특례법안' },
+          { name: '박충권', role: '위원', party: '국민의힘', district: '비례대표', terms: '초선', keyBillId: 'bill-22-ai-basic', keyBillTitle: '과학기술 인재육성 특별법' }
+        ]
+      },
+      '법제사법위원회': {
+        chair: { name: '정청래', role: '위원장', party: '더불어민주당', district: '서울 마포구을', terms: '4선', keyBillId: 'bill-20-minsik', keyBillTitle: '형사소송·사법개혁 논의' },
+        left: [
+          { name: '김승원', role: '간사', party: '더불어민주당', district: '경기 수원시갑', terms: '재선', keyBillId: 'bill-22-franchise', keyBillTitle: '민생 법안 체계·자구 심사' }
+        ],
+        right: [
+          { name: '유상범', role: '간사', party: '국민의힘', district: '강원 홍천·횡성·영월·평창', terms: '재선', keyBillId: 'bill-20-minsik', keyBillTitle: '법치주의·형벌 비례성 검토' }
+        ]
+      },
+      '행정안전위원회': {
+        chair: { name: '신정훈', role: '위원장', party: '더불어민주당', district: '전남 나주·화순', terms: '3선', keyBillId: 'bill-22-discarded-sample', keyBillTitle: '공직선거법 대안 심사' },
+        left: [
+          { name: '윤건영', role: '간사', party: '더불어민주당', district: '서울 구로구을', terms: '재선', keyBillId: 'bill-22-discarded-sample', keyBillTitle: '지방자치·재난안전 법안' }
+        ],
+        right: [
+          { name: '조은희', role: '간사', party: '국민의힘', district: '서울 서초구갑', terms: '재선', keyBillId: 'bill-22-discarded-sample', keyBillTitle: '선거관리 투명성 강화안' }
+        ]
+      },
+      '국토교통위원회': {
+        chair: { name: '맹성규', role: '위원장', party: '더불어민주당', district: '인천 남동구갑', terms: '3선', keyBillId: 'bill-21-jeonse', keyBillTitle: '전세사기 특별법 보완' },
+        left: [
+          { name: '문진석', role: '간사', party: '더불어민주당', district: '충남 천안시갑', terms: '재선', keyBillId: 'bill-21-jeonse', keyBillTitle: '주거안정 지원 대책' }
+        ],
+        right: [
+          { name: '권영진', role: '간사', party: '국민의힘', district: '대구 달서구병', terms: '재선', keyBillId: 'bill-21-jeonse', keyBillTitle: '주택공급 활성화 방안' }
+        ]
+      },
+      '연금개혁특별위원회': {
+        chair: { name: '박주민', role: '위원장', party: '더불어민주당', district: '서울 은평구갑', terms: '3선', keyBillId: 'bill-22-pension', keyBillTitle: '국민연금법 모수개혁안' },
+        left: [
+          { name: '강선우', role: '간사', party: '더불어민주당', district: '서울 강서구갑', terms: '재선', keyBillId: 'bill-22-pension', keyBillTitle: '국민연금법 모수개혁안' }
+        ],
+        right: [
+          { name: '김미애', role: '간사', party: '국민의힘', district: '부산 해운대구을', terms: '재선', keyBillId: 'bill-22-pension', keyBillTitle: '국민연금 재정안정화안' }
+        ]
+      }
+    };
+
+    // Bills Dataset (22nd, 21st, 20th National Assembly)
+    const INITIAL_BILLS = [
+      {
+        id: 'bill-22-franchise',
+        term: '22',
+        number: '2219104',
+        title: '가맹사업거래의 공정화에 관한 법률 개정안 (가맹점주단체 등록제)',
+        status: 'active',
+        statusLabel: '시행 중',
+        committee: '정무위원회',
+        dateLabel: '2026-12-31 시행',
+        sortDate: '2026-12-31',
+        hot: false,
+        sponsor: { name: '강준현', party: '더불어민주당', district: '세종시을' },
+        coSponsors: [
+          { name: '민병덕', party: '더불어민주당' },
+          { name: '신장식', party: '조국혁신당' },
+          { name: '김남근', party: '더불어민주당' }
+        ],
+        basePro: 642,
+        baseCon: 218,
+        summaryPoints: [
+          '동일한 가맹본부에 속한 가맹점주들이 단체를 공정거래위원회에 등록할 수 있는 법적 근거를 신설했습니다.',
+          '등록된 가맹점주단체가 거래조건 협의를 요청할 경우 가맹본부는 정당한 사유 없이 거부할 수 없습니다.',
+          '무분별한 단체 난립을 막기 위해 일정 비율 이상의 점주 가입 요건을 함께 두었습니다.'
+        ],
+        impact: '프랜차이즈 가맹점주, 가맹본부 임직원 및 외식·유통 소비 가격',
+        proArg: '점주와 본부 간 협상력 불균형을 완화해 불공정 갑질 관행을 예방할 수 있습니다.',
+        conArg: '단체 협의 남용으로 경영 의사결정이 지연되고 본사의 브랜드 관리가 위축될 우려가 있습니다.',
+        timeline: [
+          { step: '발의', date: '2025-04-12', done: true },
+          { step: '위원회 심사', date: '2026-03-18', done: true },
+          { step: '본회의 의결', date: '2026-06-25', done: true },
+          { step: '공포·시행', date: '2026-12-31', done: true }
+        ],
+        fullSummary: '프랜차이즈 업계의 상생 협력을 강화하기 위해 가맹점주단체의 법적 지위를 인정하고 협의 요청권을 보장하는 개정안입니다.',
+        comments: [
+          { author: '자영업자A', stance: 'pro', text: '본사 일방 통보에 최소한 협상 테이블은 열릴 수 있어 다행입니다.', time: '3시간 전' }
+        ]
+      },
+      {
+        id: 'bill-22-pension',
+        term: '22',
+        number: '2223991',
+        title: '국민연금법 일부개정법률안 (모수개혁·소득대체율 조정안)',
+        status: 'pending',
+        statusLabel: '위원회 계류',
+        committee: '연금개혁특별위원회',
+        dateLabel: '2026-12-26 특위 소위 논의',
+        sortDate: '2026-12-26',
+        hot: true,
+        sponsor: { name: '박주민', party: '더불어민주당', district: '서울 은평구갑' },
+        coSponsors: [
+          { name: '김미애', party: '국민의힘' },
+          { name: '강선우', party: '더불어민주당' },
+          { name: '안상훈', party: '국민의힘' },
+          { name: '김선민', party: '조국혁신당' }
+        ],
+        basePro: 520,
+        baseCon: 495,
+        summaryPoints: [
+          '보험료율과 소득대체율을 단계적으로 조정해 연금 기금의 재정 안정성을 높이는 모수개혁을 다룹니다.',
+          '청년세대의 부담 형평성 보장을 위해 자동조정장치 도입 여부를 두고 여야가 치열하게 논의 중입니다.',
+          '국고 지원 명문화 및 출산·군복무 크레딧 확대 방안이 함께 검토되고 있습니다.'
+        ],
+        impact: '전 국민(직장·지역가입자), 특히 2040 청년세대 및 수급 예정자',
+        proArg: '기금 소진 시점을 늦추고 노후 소득 보장 기능을 현실화하기 위해 더 이상 개혁을 미룰 수 없습니다.',
+        conArg: '보험료율 인상에 따른 실질소득 감소와 세대 간 부담 불균형 해소가 우선되어야 합니다.',
+        timeline: [
+          { step: '발의', date: '2026-06-15', done: true },
+          { step: '특위 심사', date: '2026-12-26 (계류 중)', done: true },
+          { step: '본회의 의결', date: '미정', done: false },
+          { step: '공포·시행', date: '미정', done: false }
+        ],
+        fullSummary: '제22대 국회 연금개혁특별위원회에서 집중 논의 중인 핵심 구조·모수개혁 패키지 법안입니다.',
+        comments: [
+          { author: '사회초년생', stance: 'neutral', text: '더 내고 덜 받는 구조가 되지 않도록 명확한 재정 추계 공개가 필요합니다.', time: '1시간 전' }
+        ]
+      },
+      {
+        id: 'bill-22-ai-basic',
+        term: '22',
+        number: '2223108',
+        title: '인공지능(AI) 발전과 신뢰 기반 조성 등에 관한 기본법안',
+        status: 'passed',
+        statusLabel: '본회의 통과',
+        committee: '과학기술정보방송통신위원회',
+        dateLabel: '2026-12-19 본회의 가결',
+        sortDate: '2026-12-19',
+        hot: false,
+        sponsor: { name: '최민희', party: '더불어민주당', district: '경기 남양주시갑' },
+        coSponsors: [
+          { name: '최형두', party: '국민의힘' },
+          { name: '이해민', party: '조국혁신당' },
+          { name: '김현', party: '더불어민주당' }
+        ],
+        basePro: 790,
+        baseCon: 160,
+        summaryPoints: [
+          '국가 AI 기본계획 수립과 인공지능위원회 설치 근거를 마련해 산업 진흥의 컨트롤타워를 구축합니다.',
+          '고영향 AI에 대한 투명성·안전성 확보 의무 및 생성형 AI 워터마크 표시 기준을 도입합니다.',
+          '스타트업과 중소 AI 기업의 혁신을 저해하지 않도록 규제 유예(샌드박스) 조항을 병행합니다.'
+        ],
+        impact: 'AI 개발 기업, 플랫폼 사업자, 콘텐츠 창작자 및 일반 AI 서비스 이용자',
+        proArg: '산업 육성과 최소한의 안전 기준을 동시에 마련해 글로벌 경쟁력을 확보할 수 있습니다.',
+        conArg: '고영향 AI의 범위가 모호할 경우 국내 스타트업에 과도한 컴플라이언스 부담이 될 수 있습니다.',
+        timeline: [
+          { step: '발의', date: '2026-03-02', done: true },
+          { step: '위원회 심사', date: '2026-11-28', done: true },
+          { step: '본회의 의결', date: '2026-12-19', done: true },
+          { step: '공포·시행', date: '공포 후 6개월', done: false }
+        ],
+        fullSummary: '대한민국 AI 산업의 진흥과 이용자 보호의 기본 원칙을 정립한 제22대 국회 대표 법안입니다.',
+        comments: []
+      },
+      {
+        id: 'bill-22-discarded-sample',
+        term: '22',
+        number: '2214029',
+        title: '공직선거법 일부개정법률안 (사전투표 시간 연장안 — 대안반영폐기)',
+        status: 'rejected',
+        statusLabel: '폐기·대안반영',
+        committee: '행정안전위원회',
+        dateLabel: '2026-11-12 대안반영폐기',
+        sortDate: '2026-11-12',
+        hot: false,
+        sponsor: { name: '강선우', party: '더불어민주당', district: '서울 강서구갑' },
+        coSponsors: [
+          { name: '박주민', party: '더불어민주당' }
+        ],
+        basePro: 380,
+        baseCon: 410,
+        summaryPoints: [
+          '유권자 투표권 보장을 위해 사전투표 종료 시간을 기존 18시에서 20시로 연장하는 내용이었습니다.',
+          '개표 관리 인력 부담 및 보안 관리 비용 증가 우려로 원안 대신 통합 대안에 일부 반영되어 본안은 폐기되었습니다.'
+        ],
+        impact: '전국 유권자, 중앙선거관리위원회 및 지자체 투표관리관',
+        proArg: '교대근무자·자영업자의 실질적 투표 참여 기회를 확대할 수 있습니다.',
+        conArg: '투표 시간 연장에 따른 관리 인력 피로도와 선거 비용 증가가 부담됩니다.',
+        timeline: [
+          { step: '발의', date: '2025-11-05', done: true },
+          { step: '위원회 심사', date: '2026-10-20', done: true },
+          { step: '대안반영폐기', date: '2026-11-12', done: true }
+        ],
+        fullSummary: '제22대 국회 행정안전위원회 심사 과정에서 통합 대안으로 흡수되며 대안반영폐기 처리된 법안입니다.',
+        comments: []
+      },
+      {
+        id: 'bill-22-inheritance-tax',
+        term: '22',
+        number: '2224102',
+        title: '상속세 및 증여세법 일부개정법률안 (일괄공제·자녀공제 상향안)',
+        status: 'pending',
+        statusLabel: '위원회 계류',
+        committee: '기획재정위원회',
+        dateLabel: '2026-12-20 기재위 소위 논의',
+        sortDate: '2026-12-20',
+        hot: true,
+        sponsor: { name: '송언석', party: '국민의힘', district: '경북 김천시' },
+        coSponsors: [
+          { name: '박수영', party: '국민의힘' },
+          { name: '정태호', party: '더불어민주당' }
+        ],
+        basePro: 540,
+        baseCon: 485,
+        summaryPoints: [
+          '1997년 이후 동결된 상속세 일괄공제 한도를 상향 조정해 중산층의 1주택 상속 부담을 완화합니다.',
+          '자녀공제액을 대폭 확대해 다자녀 가구의 세 부담을 줄이는 내용을 담고 있습니다.',
+          '최고세율 인하 여부를 두고 여야가 세수 감소 우려와 경제 활성화 논리로 대립 중입니다.'
+        ],
+        impact: '수도권 1주택 보유 가구, 중산층 상속 예정자 및 국가 재정 세수',
+        proArg: '물가·집값 상승을 반영하지 못한 낡은 공제 기준을 현실화해야 합니다.',
+        conArg: '대규모 감세로 인한 복지·민생 재정 축소와 자산 불평등 심화가 우려됩니다.',
+        timeline: [
+          { step: '발의', date: '2026-07-10', done: true },
+          { step: '위원회 심사', date: '2026-12-20 (계류 중)', done: true },
+          { step: '본회의 의결', date: '미정', done: false },
+          { step: '공포·시행', date: '미정', done: false }
+        ],
+        fullSummary: '제22대 국회 기획재정위원회에서 집중 논의 중인 상속세 공제 한도 현실화 및 세율 조정 법안입니다.',
+        comments: []
+      },
+      {
+        id: 'bill-22-regional-doctor',
+        term: '22',
+        number: '2223815',
+        title: '지역의사 양성 및 지원에 관한 법률안',
+        status: 'pending',
+        statusLabel: '위원회 계류',
+        committee: '보건복지위원회',
+        dateLabel: '2026-12-15 복지위 상정',
+        sortDate: '2026-12-15',
+        hot: true,
+        sponsor: { name: '박주민', party: '더불어민주당', district: '서울 은평구갑' },
+        coSponsors: [
+          { name: '강선우', party: '더불어민주당' },
+          { name: '김미애', party: '국민의힘' }
+        ],
+        basePro: 615,
+        baseCon: 410,
+        summaryPoints: [
+          '지역 의대 정원의 일정 비율을 지역의사 전형으로 선발하고 학비·생활비를 국비 지원합니다.',
+          '졸업 후 일정 기간(10년) 지정된 지역·필수의료 기관에서 의무 복무하는 조건을 둡니다.',
+          '의무 복무 미이행 시 면허 취소 및 지원금 환수 규정을 포함해 실효성을 확보하려 합니다.'
+        ],
+        impact: '비수도권 주민, 의과대학 지망생, 지방 공공의료원 및 필수과 의료진',
+        proArg: '수도권 의료 쏠림을 해소하고 지방의 응급·분만·소아 의료 공백을 메울 수 있습니다.',
+        conArg: '직업 선택의 자유 침해 소지가 있으며 의무복무 종료 후 이탈을 막기 어렵습니다.',
+        timeline: [
+          { step: '발의', date: '2026-08-22', done: true },
+          { step: '위원회 심사', date: '2026-12-15 (계류 중)', done: true },
+          { step: '본회의 의결', date: '미정', done: false },
+          { step: '공포·시행', date: '미정', done: false }
+        ],
+        fullSummary: '지방 필수의료 붕괴에 대응하기 위한 지역의사제 도입 법안입니다.',
+        comments: []
+      },
+      {
+        id: 'bill-22-defense-pay',
+        term: '22',
+        number: '2221902',
+        title: '군인사법 및 병역법 개정안 (초급간부 처우 개선 패키지)',
+        status: 'passed',
+        statusLabel: '본회의 통과',
+        committee: '국방위원회',
+        dateLabel: '2026-12-08 본회의 가결',
+        sortDate: '2026-12-08',
+        hot: false,
+        sponsor: { name: '성일종', party: '국민의힘', district: '충남 서산시·태안군' },
+        coSponsors: [
+          { name: '김병주', party: '더불어민주당' }
+        ],
+        basePro: 845,
+        baseCon: 92,
+        summaryPoints: [
+          '병장 봉급 인상에 맞춰 상대적 박탈감이 컸던 초급간부(소위·하사)의 당직근무비와 수당을 현실화합니다.',
+          '노후 군 숙소 개선 및 단기복무장려금 지급 대상을 확대하는 법적 근거를 담았습니다.',
+          '여야가 안보 인력 유출 방지에 공감대를 형성해 본회의를 무난히 통과했습니다.'
+        ],
+        impact: '현역 초급장교·부사관, 임관 예정자 및 군 가족',
+        proArg: '초급간부 지원율 급락을 막고 숙련된 전투력을 유지하기 위한 필수 조치입니다.',
+        conArg: '중장기 국방 인건비 예산 증가에 따른 재원 마련 대책이 병행되어야 합니다.',
+        timeline: [
+          { step: '발의', date: '2026-04-05', done: true },
+          { step: '위원회 심사', date: '2026-11-18', done: true },
+          { step: '본회의 의결', date: '2026-12-08', done: true },
+          { step: '공포·시행', date: '공포 후 3개월', done: false }
+        ],
+        fullSummary: '초급간부의 급여·수당·주거 여건을 종합적으로 개선하는 국방위원회 여야 합의 법안입니다.',
+        comments: []
+      },
+      {
+        id: 'bill-22-parental-leave',
+        term: '22',
+        number: '2218821',
+        title: '남녀고용평등과 일·가정 양립 지원에 관한 법률 개정안 (육아지원 3법)',
+        status: 'active',
+        statusLabel: '시행 중',
+        committee: '기후에너지환경노동위원회',
+        dateLabel: '2026-10-01 시행',
+        sortDate: '2026-10-01',
+        hot: false,
+        sponsor: { name: '안호영', party: '더불어민주당', district: '전북 완주·진안·무주' },
+        coSponsors: [
+          { name: '김형동', party: '국민의힘' }
+        ],
+        basePro: 912,
+        baseCon: 78,
+        summaryPoints: [
+          '부모 모두 육아휴직을 3개월 이상 사용할 경우 육아휴직 기간을 최대 1년 6개월로 연장했습니다.',
+          '배우자 출산휴가를 20일로 확대하고 분할 사용 횟수를 늘려 유연성을 높였습니다.',
+          '육아기 근로시간 단축 대상 자녀 연령을 초등학교 6학년(12세)까지 상향했습니다.'
+        ],
+        impact: '맞벌이 부부, 출산 예정 직장인 및 중소·중견기업 인사담당자',
+        proArg: '저출생 위기 속에서 실질적인 일·가정 양립 여건을 크게 개선합니다.',
+        conArg: '대체인력 확보가 어려운 영세 사업장에 대한 정부 지원이 더 두터워져야 합니다.',
+        timeline: [
+          { step: '발의', date: '2025-07-19', done: true },
+          { step: '위원회 심사', date: '2026-02-11', done: true },
+          { step: '본회의 의결', date: '2026-05-15', done: true },
+          { step: '공포·시행', date: '2026-10-01', done: true }
+        ],
+        fullSummary: '육아휴직·배우자 출산휴가·육아기 근로시간 단축을 대폭 확대한 민생 입법안입니다.',
+        comments: []
+      },
+      {
+        id: 'bill-21-jeonse',
+        term: '21',
+        number: '2121830',
+        title: '전세사기피해자 지원 및 주거안정에 관한 특별법안',
+        status: 'active',
+        statusLabel: '시행 중',
+        committee: '국토교통위원회',
+        dateLabel: '2023-06-01 시행',
+        sortDate: '2023-06-01',
+        hot: false,
+        sponsor: { name: '김민기', party: '더불어민주당', district: '경기 용인시을' },
+        coSponsors: [
+          { name: '김정재', party: '국민의힘' },
+          { name: '최인호', party: '더불어민주당' }
+        ],
+        basePro: 810,
+        baseCon: 140,
+        summaryPoints: [
+          '전세사기 피해자에게 경·공매 유예 및 우선매수권을 부여합니다.',
+          'LH 등 공공주택사업자를 통한 피해주택 매입 및 장기 임대 지원을 규정합니다.',
+          '저리 대출 지원과 생계·의료 긴급복지 연계를 포함합니다.'
+        ],
+        impact: '전세사기 피해 임차인, 임대차 시장 참여자 및 공공주택 공급 기관',
+        proArg: '대규모 보증금 미반환 사태에 놓인 피해자들의 주거권을 긴급 보호할 수 있습니다.',
+        conArg: '선구제 후회수 방식의 재정 부담과 다른 사기 피해와의 형평성 논란이 제기되었습니다.',
+        timeline: [
+          { step: '발의', date: '2023-04-27', done: true },
+          { step: '위원회 심사', date: '2023-05-24', done: true },
+          { step: '본회의 의결', date: '2023-05-25', done: true },
+          { step: '공포·시행', date: '2023-06-01', done: true }
+        ],
+        fullSummary: '제21대 국회에서 제정된 전세사기 피해자 긴급 주거지원 특별법입니다.',
+        comments: []
+      },
+      {
+        id: 'bill-20-minsik',
+        term: '20',
+        number: '2022871',
+        title: '도로교통법 일부개정법률안 (일명 민식이법)',
+        status: 'active',
+        statusLabel: '시행 중',
+        committee: '법제사법위원회',
+        dateLabel: '2020-03-25 시행',
+        sortDate: '2020-03-25',
+        hot: false,
+        sponsor: { name: '강훈식', party: '더불어민주당', district: '충남 아산시을' },
+        coSponsors: [
+          { name: '박주민', party: '더불어민주당' },
+          { name: '이명수', party: '국민의힘' }
+        ],
+        basePro: 688,
+        baseCon: 312,
+        summaryPoints: [
+          '어린이보호구역(스쿨존) 내 무인 교통단속용 장비와 신호기 설치를 의무화했습니다.',
+          '스쿨존 내 안전운전 의무를 위반해 어린이를 상해·사망에 이르게 한 경우 가중처벌하는 근거를 마련했습니다.',
+          '시행 이후 운전자 과실 여부와 형량 적정성을 둘러싼 보완 논의가 꾸준히 이어지고 있습니다.'
+        ],
+        impact: '전국 스쿨존 통행 운전자, 초등학교 학부모 및 지자체 교통 행정 부서',
+        proArg: '어린이 교통사고 예방과 스쿨존 내 서행 문화를 정착시키는 데 결정적인 역할을 했습니다.',
+        conArg: '불가피한 사고에도 과도한 형벌이 적용될 수 있어 비례 원칙에 맞는 개선이 필요합니다.',
+        timeline: [
+          { step: '발의', date: '2019-10-11', done: true },
+          { step: '위원회 심사', date: '2019-11-29', done: true },
+          { step: '본회의 의결', date: '2019-12-10', done: true },
+          { step: '공포·시행', date: '2020-03-25', done: true }
+        ],
+        fullSummary: '제20대 국회 말미에 통과된 어린이 교통안전 강화 법률입니다.',
+        comments: []
+      }
+    ];
+
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+    function getVoteStats(bill) {
+      const myVote = userVotes[bill.id] || null;
+      const pro = bill.basePro + (myVote === 'pro' ? 1 : 0);
+      const con = bill.baseCon + (myVote === 'con' ? 1 : 0);
+      const total = pro + con;
+      const proPct = total ? Math.round((pro / total) * 100) : 50;
+      const conPct = total ? 100 - proPct : 50;
+      return { pro, con, total, proPct, conPct, myVote, gap: Math.abs(proPct - conPct) };
+    }
+
+    function isHotBill(bill) {
+      const s = getVoteStats(bill);
+      return Boolean(bill.hot) || (s.proPct >= 35 && s.proPct <= 65) || s.total >= 900;
+    }
+
+    function saveAutoUpdateConfig() {
+      try {
+        localStorage.setItem('monandol_auto_update', JSON.stringify(autoUpdateConfig));
+      } catch (e) {}
+      const dot = document.getElementById('liveSyncDot');
+      const anyOn = autoUpdateConfig.bills || autoUpdateConfig.committees || autoUpdateConfig.memberPledges || autoUpdateConfig.memberNewsSns;
+      if (dot) {
+        dot.className = anyOn ? 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse' : 'w-2 h-2 rounded-full bg-amber-400';
+      }
+    }
+
+    function applyAdminModeUI() {
+      const headerAdminBtn = document.querySelector('header button[onclick="openAdminModal()"]');
+      if (headerAdminBtn) {
+        headerAdminBtn.classList.toggle('hidden', !isAdminMode);
+      }
+      const footerToggle = document.getElementById('footerAdminToggle');
+      if (footerToggle) {
+        footerToggle.textContent = isAdminMode ? '일반 사용자 보기 전환' : '관리자 전환';
+      }
+    }
+
+    function toggleAdminMode() {
+      isAdminMode = !isAdminMode;
+      try {
+        localStorage.setItem('monandol_admin_mode', isAdminMode ? 'true' : 'false');
+      } catch (e) {}
+      applyAdminModeUI();
+      showToast(isAdminMode ? '관리자 모드가 활성화되었습니다.' : '일반 사용자 화면으로 전환했습니다.');
+    }
+
+    function castVote(billId, choice) {
+      if (userVotes[billId] === choice) {
+        delete userVotes[billId];
+      } else {
+        userVotes[billId] = choice;
+      }
+      try {
+        localStorage.setItem('monandol_votes', JSON.stringify(userVotes));
+      } catch (e) {}
+      render();
+      if (activeBillId === billId && !document.getElementById('detailModal').classList.contains('hidden')) {
+        openModal(billId);
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    // =========================================================================
+    // Smart Unified Search (의원 프로필 / 위원회 배치도 / 법안 카드)
+    // =========================================================================
+    function getAllKnownMembers() {
+      const map = new Map();
+      Object.entries(LAWMAKER_PROFILES).forEach(([name, p]) => {
+        map.set(name, { name, party: p.party, committee: p.committee });
+      });
+      Object.entries(COMMITTEE_SEATING).forEach(([comm, data]) => {
+        [data.chair, ...(data.left || []), ...(data.right || [])].forEach(m => {
+          if (m && m.name && !map.has(m.name)) {
+            map.set(m.name, { name: m.name, party: m.party, committee: comm });
+          }
+        });
+      });
+      INITIAL_BILLS.forEach(b => {
+        if (b.sponsor?.name && !map.has(b.sponsor.name)) {
+          map.set(b.sponsor.name, { name: b.sponsor.name, party: b.sponsor.party, committee: b.committee });
+        }
+        (b.coSponsors || []).forEach(cs => {
+          if (cs?.name && !map.has(cs.name)) {
+            map.set(cs.name, { name: cs.name, party: cs.party, committee: b.committee });
+          }
+        });
+      });
+      return Array.from(map.values());
+    }
+
+    function closeSearchDropdown() {
+      const dd = document.getElementById('searchDropdown');
+      if (dd) dd.classList.add('hidden');
+    }
+
+    function handleSmartSearch() {
+      render();
+      const input = document.getElementById('searchInput');
+      const dd = document.getElementById('searchDropdown');
+      if (!input || !dd) return;
+      const q = input.value.trim().toLowerCase();
+      if (!q) {
+        dd.classList.add('hidden');
+        return;
+      }
+
+      const matchedMembers = getAllKnownMembers().filter(m => m.name.toLowerCase().includes(q)).slice(0, 4);
+      const matchedCommittees = ALL_COMMITTEES.filter(c => c.toLowerCase().includes(q)).slice(0, 4);
+      const matchedBills = INITIAL_BILLS.filter(b =>
+        b.title.toLowerCase().includes(q) || b.number.includes(q)
+      ).slice(0, 4);
+
+      if (!matchedMembers.length && !matchedCommittees.length && !matchedBills.length) {
+        dd.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">일치하는 의원·위원회·법안이 없습니다.</div>`;
+        dd.classList.remove('hidden');
+        return;
+      }
+
+      let html = '';
+      if (matchedMembers.length) {
+        html += `<div class="p-2">
+          <div class="px-2 py-1 text-[10px] font-bold text-blue-600 uppercase">의원 프로필 카드</div>
+          ${matchedMembers.map(m => `
+            <button type="button" onclick="closeSearchDropdown(); openMemberModal('${m.name}')" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-blue-50 flex items-center justify-between gap-2 transition">
+              <span class="text-xs font-bold text-slate-900">${m.name} 의원</span>
+              <span class="text-[10px] text-slate-500">${m.party} · ${m.committee}</span>
+            </button>
+          `).join('')}
+        </div>`;
+      }
+      if (matchedCommittees.length) {
+        html += `<div class="p-2">
+          <div class="px-2 py-1 text-[10px] font-bold text-emerald-600 uppercase">위원회 배치도 카드</div>
+          ${matchedCommittees.map(c => `
+            <button type="button" onclick="closeSearchDropdown(); openCommitteeModal('${c}')" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-emerald-50 flex items-center justify-between gap-2 transition">
+              <span class="text-xs font-bold text-slate-900">${c}</span>
+              <span class="text-[10px] text-emerald-700 font-semibold">배치도 열기</span>
+            </button>
+          `).join('')}
+        </div>`;
+      }
+      if (matchedBills.length) {
+        html += `<div class="p-2">
+          <div class="px-2 py-1 text-[10px] font-bold text-slate-500 uppercase">법안 상세 카드</div>
+          ${matchedBills.map(b => `
+            <button type="button" onclick="closeSearchDropdown(); openModal('${b.id}')" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-100 transition">
+              <div class="text-xs font-bold text-slate-900 truncate">${b.title}</div>
+              <div class="text-[10px] text-slate-400">${b.committee} · ${b.statusLabel}</div>
+            </button>
+          `).join('')}
+        </div>`;
+      }
+
+      dd.innerHTML = html;
+      dd.classList.remove('hidden');
+    }
+
+    function handleSearchKeydown(e) {
+      if (e.key === 'Escape') {
+        closeSearchDropdown();
+        return;
+      }
+      if (e.key !== 'Enter') return;
+      const q = (e.target.value || '').trim().toLowerCase();
+      if (!q) return;
+
+      const members = getAllKnownMembers();
+      const exactMember = members.find(m => m.name.toLowerCase() === q) || members.find(m => m.name.toLowerCase().includes(q));
+      if (exactMember) {
+        e.preventDefault();
+        closeSearchDropdown();
+        openMemberModal(exactMember.name);
+        return;
+      }
+      const matchedComm = ALL_COMMITTEES.find(c => c.toLowerCase().includes(q));
+      if (matchedComm) {
+        e.preventDefault();
+        closeSearchDropdown();
+        openCommitteeModal(matchedComm);
+        return;
+      }
+      const matchedBill = INITIAL_BILLS.find(b => b.title.toLowerCase().includes(q) || b.number.includes(q));
+      if (matchedBill) {
+        e.preventDefault();
+        closeSearchDropdown();
+        openModal(matchedBill.id);
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const container = document.getElementById('searchContainer');
+      if (container && !container.contains(e.target)) {
+        closeSearchDropdown();
+      }
+    });
+
+    // =========================================================================
+    // View & Filter Controls
+    // =========================================================================
+    function switchView(view, shouldResetFilters = false) {
+      if (shouldResetFilters) {
+        currentStatus = 'all';
+        const tf = document.getElementById('termFilter');
+        const cf = document.getElementById('committeeFilter');
+        const sf = document.getElementById('sortFilter');
+        const si = document.getElementById('searchInput');
+        if (tf) tf.value = 'all';
+        if (cf) cf.value = 'all';
+        if (sf) sf.value = view === 'hot' ? 'tight' : 'latest';
+        if (si) si.value = '';
+      }
+
+      currentNav = view;
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const key = btn.getAttribute('data-nav');
+        if (key === view) {
+          btn.className = view === 'hot'
+            ? 'nav-btn px-3 py-1.5 text-sm font-semibold rounded-md transition bg-rose-600 text-white shadow-sm'
+            : 'nav-btn px-3 py-1.5 text-sm font-semibold rounded-md transition bg-white text-slate-900 shadow-sm';
+        } else {
+          btn.className = 'nav-btn px-3 py-1.5 text-sm font-semibold rounded-md transition text-slate-600 hover:text-slate-900';
+        }
+      });
+
+      const listView = document.getElementById('listView');
+      const statsView = document.getElementById('statsView');
+      const hotBanner = document.getElementById('hotBanner');
+
+      if (view === 'stats') {
+        listView.classList.add('hidden');
+        statsView.classList.remove('hidden');
+        renderStats();
+      } else {
+        statsView.classList.add('hidden');
+        listView.classList.remove('hidden');
+        if (hotBanner) {
+          if (view === 'hot') hotBanner.classList.remove('hidden');
+          else hotBanner.classList.add('hidden');
+        }
+        render();
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function setStatus(status) {
+      currentStatus = status;
+      render();
+    }
+
+    function resetFilters() {
+      currentStatus = 'all';
+      const tf = document.getElementById('termFilter');
+      const cf = document.getElementById('committeeFilter');
+      const sf = document.getElementById('sortFilter');
+      const si = document.getElementById('searchInput');
+      if (tf) tf.value = '22';
+      if (cf) cf.value = 'all';
+      if (sf) sf.value = 'latest';
+      if (si) si.value = '';
+      render();
+    }
+
+    function navigateFromStats(status, committee) {
+      currentStatus = status || 'all';
+      const tf = document.getElementById('termFilter');
+      const cf = document.getElementById('committeeFilter');
+      if (tf) tf.value = 'all';
+      if (cf) cf.value = committee || 'all';
+      switchView('all');
+    }
+
+    // =========================================================================
+    // Main Render (Unified List View + Dynamic Status Counts)
+    // =========================================================================
+    function render() {
+      const term = document.getElementById('termFilter')?.value || '22';
+      const comm = document.getElementById('committeeFilter')?.value || 'all';
+      const sort = document.getElementById('sortFilter')?.value || 'latest';
+      const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+
+      // Base bills BEFORE status filter (so status tab counts stay synced)
+      const baseBills = INITIAL_BILLS.filter(bill => {
+        if (currentNav === 'hot' && !isHotBill(bill)) return false;
+        if (term !== 'all' && bill.term !== term) return false;
+        if (comm !== 'all' && bill.committee !== comm) return false;
+        if (q) {
+          const hay = `${bill.title} ${bill.committee} ${bill.number} ${bill.sponsor?.name || ''} ${bill.summaryPoints.join(' ')}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      // Render Status Tabs with synced counts
+      const counts = {
+        all: baseBills.length,
+        pending: baseBills.filter(b => b.status === 'pending').length,
+        passed: baseBills.filter(b => b.status === 'passed').length,
+        active: baseBills.filter(b => b.status === 'active').length,
+        rejected: baseBills.filter(b => b.status === 'rejected').length
+      };
+
+      const tabsEl = document.getElementById('statusTabs');
+      if (tabsEl) {
+        tabsEl.innerHTML = [
+          { key: 'all', label: '전체' },
+          { key: 'pending', label: STATUS_CONFIG.pending.tabLabel },
+          { key: 'passed', label: STATUS_CONFIG.passed.tabLabel },
+          { key: 'active', label: STATUS_CONFIG.active.tabLabel },
+          { key: 'rejected', label: STATUS_CONFIG.rejected.tabLabel }
+        ].map(t => {
+          const active = currentStatus === t.key;
+          return `
+            <button onclick="setStatus('${t.key}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+              <span>${t.label}</span>
+              <span class="px-1.5 py-0.5 rounded text-[11px] font-bold ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">${counts[t.key]}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      // Apply Status Filter
+      let filtered = currentStatus === 'all' ? baseBills : baseBills.filter(b => b.status === currentStatus);
+
+      // Sort
+      filtered = [...filtered].sort((a, b) => {
+        if (currentNav === 'hot' || sort === 'tight') return getVoteStats(a).gap - getVoteStats(b).gap;
+        if (sort === 'votes') return getVoteStats(b).total - getVoteStats(a).total;
+        return (b.sortDate || '').localeCompare(a.sortDate || '');
+      });
+
+      const grid = document.getElementById('billsGrid');
+      if (!grid) return;
+
+      if (!filtered.length) {
+        grid.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-3">
+            <p class="text-sm font-semibold text-slate-700">선택한 조건에 해당하는 법안이 없습니다.</p>
+            <button onclick="setStatus('all')" class="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-lg hover:bg-slate-800 transition">전체 보기로 돌아가기</button>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(bill => {
+        const st = STATUS_CONFIG[bill.status] || STATUS_CONFIG.pending;
+        const vs = getVoteStats(bill);
+        const partyStyle = PARTY_COLORS[bill.sponsor.party] || PARTY_COLORS['무소속'];
+        const hotBadge = isHotBill(bill)
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold">찬반 팽팽</span>`
+          : '';
+
+        return `
+          <article onclick="openModal('${bill.id}')" class="bg-white border border-slate-200 hover:border-blue-400 hover:shadow-md rounded-2xl p-4 sm:p-5 transition cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1.5 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${st.badge}">
+                  <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>
+                  ${bill.statusLabel}
+                </span>
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">${bill.committee}</span>
+                ${hotBadge}
+                <span class="text-[11px] text-slate-400 ml-1">의안번호 ${bill.number}</span>
+              </div>
+              <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug truncate">${bill.title}</h3>
+              <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <span>${bill.dateLabel}</span>
+                <span>·</span>
+                <span class="inline-flex items-center gap-1">
+                  대표발의: <strong class="text-slate-700">${bill.sponsor.name} 의원</strong>
+                  <span class="px-1.5 py-0.2 rounded text-[10px] font-bold border ${partyStyle.badge}">${bill.sponsor.party}</span>
+                  외 ${bill.coSponsors.length}인
+                </span>
+              </div>
+            </div>
+
+            <!-- Compact Vote Gauge -->
+            <div class="sm:w-52 shrink-0 space-y-1.5 bg-slate-50 border border-slate-200 rounded-xl p-3" onclick="event.stopPropagation()">
+              <div class="flex justify-between text-[11px] font-bold">
+                <span class="text-emerald-700">찬성 ${vs.proPct}%</span>
+                <span class="text-slate-400">${vs.total.toLocaleString()}명</span>
+                <span class="text-rose-700">반대 ${vs.conPct}%</span>
+              </div>
+              <div class="w-full h-2 bg-rose-200 rounded-full overflow-hidden flex">
+                <div class="bg-emerald-500 h-full vote-bar-transition" style="width:${vs.proPct}%"></div>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+                <button onclick="castVote('${bill.id}', 'pro')" class="py-1 rounded-lg text-[11px] font-bold border transition ${vs.myVote === 'pro' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'}">찬성</button>
+                <button onclick="castVote('${bill.id}', 'con')" class="py-1 rounded-lg text-[11px] font-bold border transition ${vs.myVote === 'con' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50'}">반대</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // Bill Detail Modal
+    // =========================================================================
+    function openModal(billId) {
+      const bill = INITIAL_BILLS.find(b => b.id === billId);
+      if (!bill) return;
+      activeBillId = billId;
+
+      const st = STATUS_CONFIG[bill.status] || STATUS_CONFIG.pending;
+      const vs = getVoteStats(bill);
+      const sponsorParty = PARTY_COLORS[bill.sponsor.party] || PARTY_COLORS['무소속'];
+      const sponsorTerms = LAWMAKER_PROFILES[bill.sponsor.name]?.terms || bill.sponsor.terms || '22대';
+      document.getElementById('detailModalHeader').innerHTML = `
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${st.badge}">
+              <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>${bill.statusLabel}
+            </span>
+            <button onclick="closeModal(); openCommitteeModal('${bill.committee}')" class="px-2 py-0.5 rounded bg-slate-200/70 hover:bg-slate-300 text-slate-700 text-[11px] font-semibold transition">${bill.committee}</button>
+            <span class="text-xs text-slate-400">제${bill.term}대 국회 · 의안번호 ${bill.number}</span>
+          </div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">${bill.title}</h2>
+        </div>
+      `;
+
+      document.getElementById('detailModalBody').innerHTML = `
+        <!-- Full Description -->
+        <div class="space-y-1.5">
+          <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wide">법안 배경 및 상세 설명</h3>
+          <p class="text-sm text-slate-700 leading-relaxed">${bill.fullSummary}</p>
+        </div>
+
+        <!-- AI 1-Minute Summary -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[11px] font-extrabold">AI</span>
+              <h3 class="text-sm font-extrabold text-slate-900">1분 요약</h3>
+            </div>
+            <span class="text-[11px] font-medium text-slate-400">핵심 3줄 정리</span>
+          </div>
+          <ul class="space-y-1.5 text-sm text-slate-700 list-disc pl-5">
+            ${bill.summaryPoints.map(pt => `<li>${pt}</li>`).join('')}
+          </ul>
+          <div class="bg-white border border-slate-200 rounded-xl p-3 text-xs sm:text-sm">
+            <span class="font-bold text-slate-900">나에게 미치는 영향: </span>
+            <span class="text-slate-600">${bill.impact}</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3">
+              <div class="text-xs font-bold text-emerald-800 mb-1">찬성 측 핵심 논리</div>
+              <p class="text-xs text-emerald-900/90 leading-relaxed">${bill.proArg}</p>
+            </div>
+            <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-3">
+              <div class="text-xs font-bold text-rose-800 mb-1">반대 측 핵심 논리</div>
+              <p class="text-xs text-rose-900/90 leading-relaxed">${bill.conArg}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vote Widget -->
+        <div class="border border-slate-200 rounded-2xl p-4 space-y-3">
+          <div class="flex justify-between items-center text-xs font-bold">
+            <span class="text-emerald-700">찬성 ${vs.pro.toLocaleString()}명 (${vs.proPct}%)</span>
+            <span class="text-slate-400">총 ${vs.total.toLocaleString()}명 참여</span>
+            <span class="text-rose-700">반대 ${vs.con.toLocaleString()}명 (${vs.conPct}%)</span>
+          </div>
+          <div class="w-full h-3 bg-rose-200 rounded-full overflow-hidden flex">
+            <div class="bg-emerald-500 h-full vote-bar-transition" style="width:${vs.proPct}%"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="castVote('${bill.id}', 'pro')" class="py-2.5 rounded-xl text-sm font-bold border transition ${vs.myVote === 'pro' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'}">
+              👍 찬성합니다
+            </button>
+            <button onclick="castVote('${bill.id}', 'con')" class="py-2.5 rounded-xl text-sm font-bold border transition ${vs.myVote === 'con' ? 'bg-rose-600 text-white border-rose-600 shadow-sm' : 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50'}">
+              👎 반대합니다
+            </button>
+          </div>
+        </div>
+
+        <!-- Sponsors -->
+        <div class="space-y-2.5">
+          <h3 class="text-sm font-bold text-slate-900">발의 의원 정보</h3>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg ${sponsorParty.bar} text-white flex items-center justify-center font-extrabold text-sm">
+              ${bill.sponsor.name.charAt(0)}
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-500">대표발의</span>
+                <button onclick="openMemberModal('${bill.sponsor.name}')" class="text-sm font-extrabold text-slate-900 hover:text-blue-700 underline decoration-slate-300 underline-offset-2 transition">${bill.sponsor.name} 의원</button>
+                <span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-200 text-slate-700">${sponsorTerms}</span>
+                <span class="px-1.5 py-0.5 text-[10px] font-bold rounded border ${sponsorParty.badge}">${bill.sponsor.party}</span>
+              </div>
+              <div class="text-xs text-slate-500 mt-0.5">${bill.sponsor.district}</div>
+            </div>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold text-slate-400 mb-1.5">공동발의자 (${bill.coSponsors.length}인)</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${bill.coSponsors.map(cs => {
+                const p = PARTY_COLORS[cs.party] || PARTY_COLORS['무소속'];
+                return `
+                  <button onclick="openMemberModal('${cs.name}')" title="${cs.party} · 클릭 시 공보물/공약 보기" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border bg-white border-slate-200 text-slate-700 hover:border-blue-400 hover:text-blue-700 transition">
+                    <span class="w-2 h-2 rounded-full ${p.bar}"></span>${cs.name}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+
+        <!-- Legislative Timeline -->
+        <div class="space-y-2.5">
+          <h3 class="text-sm font-bold text-slate-900">입법 타임라인</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            ${bill.timeline.map(t => `
+              <div class="p-3 rounded-xl border ${t.done ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-400 border-slate-200'}">
+                <div class="text-xs font-bold">${t.step}</div>
+                <div class="text-[11px] mt-0.5 opacity-80">${t.date}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Community Comments -->
+        <div class="space-y-3 pt-2 border-t border-slate-200">
+          <h3 class="text-sm font-bold text-slate-900">한줄 평 커뮤니티 (${bill.comments.length})</h3>
+          <form onsubmit="submitComment(event, '${bill.id}')" class="flex flex-col sm:flex-row gap-2">
+            <select id="commentStance" class="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2">
+              <option value="pro">찬성</option>
+              <option value="con">반대</option>
+              <option value="neutral">중립</option>
+            </select>
+            <input id="commentText" type="text" placeholder="이 법안에 대한 생각을 짧게 남겨주세요." class="flex-1 text-sm bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:border-slate-400" />
+            <button type="submit" class="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-lg hover:bg-slate-800 transition shrink-0">등록</button>
+          </form>
+          <div class="space-y-2">
+            ${bill.comments.length ? bill.comments.map(c => {
+              const badge = c.stance === 'pro' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (c.stance === 'con' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-slate-100 text-slate-600 border-slate-200');
+              const label = c.stance === 'pro' ? '찬성' : (c.stance === 'con' ? '반대' : '중립');
+              return `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                  <div class="flex items-center justify-between mb-1">
+                    <div class="flex items-center gap-1.5">
+                      <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${badge}">${label}</span>
+                      <span class="font-bold text-slate-800">${c.author}</span>
+                    </div>
+                    <span class="text-slate-400">${c.time}</span>
+                  </div>
+                  <p class="text-slate-700">${c.text}</p>
+                </div>
+              `;
+            }).join('') : '<p class="text-xs text-slate-400">아직 등록된 의견이 없습니다. 첫 의견을 남겨보세요!</p>'}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('detailModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function submitComment(e, billId) {
+      e.preventDefault();
+      const stance = document.getElementById('commentStance').value;
+      const input = document.getElementById('commentText');
+      const text = input.value.trim();
+      if (!text) return;
+      const bill = INITIAL_BILLS.find(b => b.id === billId);
+      if (bill) {
+        bill.comments.unshift({ author: '시민참여자', stance, text, time: '방금 전' });
+        openModal(billId);
+        showToast('한줄 평이 등록되었습니다.');
+      }
+    }
+
+    function closeModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+      activeBillId = null;
+      if (document.getElementById('committeeModal').classList.contains('hidden') && document.getElementById('memberModal').classList.contains('hidden')) {
+        document.body.style.overflow = '';
+      }
+    }
+
+    // =========================================================================
+    // Committee U-Shaped Seating Chart Modal
+    // =========================================================================
+    function openCommitteeModal(committeeName) {
+      const target = committeeName || document.getElementById('committeeFilter')?.value;
+      if (target && target !== 'all') currentCommitteeTab = target;
+      selectedMember = null;
+      renderCommitteeModal();
+      document.getElementById('committeeModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeCommitteeModal() {
+      document.getElementById('committeeModal').classList.add('hidden');
+      if (document.getElementById('detailModal').classList.contains('hidden') && document.getElementById('memberModal').classList.contains('hidden')) {
+        document.body.style.overflow = '';
+      }
+    }
+
+    function switchCommitteeTab(name) {
+      currentCommitteeTab = name;
+      selectedMember = null;
+      renderCommitteeModal();
+    }
+
+    function selectCommitteeMember(side, idx) {
+      const data = COMMITTEE_SEATING[currentCommitteeTab];
+      if (!data) return;
+      selectedMember = side === 'chair' ? data.chair : data[side]?.[idx];
+      renderCommitteeModal();
+    }
+
+    function openBillFromCommittee(billId) {
+      closeCommitteeModal();
+      openModal(billId);
+    }
+
+    function renderNameplate(m, side, idx) {
+      const p = PARTY_COLORS[m.party] || PARTY_COLORS['무소속'];
+      const isSelected = selectedMember && selectedMember.name === m.name;
+      return `
+        <button onclick="selectCommitteeMember('${side}', ${idx})" class="w-full text-left bg-white rounded-xl border ${isSelected ? 'border-slate-900 ring-2 ring-slate-900/15' : 'border-slate-200 hover:border-slate-400'} overflow-hidden shadow-sm transition">
+          <div class="h-1.5 ${p.bar}"></div>
+          <div class="p-2.5 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs sm:text-sm font-extrabold text-slate-900">${m.name}</div>
+              <div class="text-[10px] text-slate-500">${m.party} · ${m.role}</div>
+            </div>
+            <span class="text-[10px] font-bold text-slate-400">${m.terms}</span>
+          </div>
+        </button>
+      `;
+    }
+
+    function renderCommitteeModal() {
+      document.getElementById('committeeModalTabs').innerHTML = ALL_COMMITTEES.map(name => {
+        const active = name === currentCommitteeTab;
+        const hasSeating = Boolean(COMMITTEE_SEATING[name]);
+        return `
+          <button onclick="switchCommitteeTab('${name}')" class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${active ? 'bg-slate-900 text-white shadow-sm' : (hasSeating ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-slate-50 text-slate-400 hover:bg-slate-100')}">
+            ${name}
+          </button>
+        `;
+      }).join('');
+
+      const data = COMMITTEE_SEATING[currentCommitteeTab] || {
+        chair: { name: '위원장 확인중', role: '위원장', party: '무소속', district: currentCommitteeTab, terms: '22대', keyBillId: '', keyBillTitle: '' },
+        left: [{ name: '간사(여)', role: '간사', party: '더불어민주당', district: '실시간 연동 대기', terms: '22대', keyBillId: '', keyBillTitle: '' }],
+        right: [{ name: '간사(야)', role: '간사', party: '국민의힘', district: '실시간 연동 대기', terms: '22대', keyBillId: '', keyBillTitle: '' }]
+      };
+
+      document.getElementById('chairSeat').innerHTML = renderNameplate(data.chair, 'chair', 0);
+      document.getElementById('leftWingSeats').innerHTML = data.left.map((m, i) => renderNameplate(m, 'left', i)).join('');
+      document.getElementById('rightWingSeats').innerHTML = data.right.map((m, i) => renderNameplate(m, 'right', i)).join('');
+
+      const member = selectedMember || data.chair;
+      const partyStyle = PARTY_COLORS[member.party] || PARTY_COLORS['무소속'];
+      document.getElementById('memberProfileCard').innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-xl ${partyStyle.bar} text-white flex items-center justify-center font-extrabold text-lg shrink-0">
+              ${member.name.charAt(0)}
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="openMemberModal('${member.name}')" class="text-base font-extrabold text-slate-900 hover:text-blue-700 underline decoration-slate-300 underline-offset-2 transition">${member.name} 의원</button>
+                <span class="px-2 py-0.5 text-[11px] font-bold rounded border ${partyStyle.badge}">${member.party}</span>
+                <span class="px-2 py-0.5 text-[11px] font-semibold rounded bg-slate-100 text-slate-600">${member.role} · ${member.terms}</span>
+              </div>
+              <div class="text-xs text-slate-500 mt-0.5">${currentCommitteeTab} · ${member.district} · <button onclick="openMemberModal('${member.name}')" class="text-blue-600 font-semibold hover:underline">공보물·공약이행률 보기</button></div>
+            </div>
+          </div>
+          ${member.keyBillId ? `
+            <button onclick="openBillFromCommittee('${member.keyBillId}')" class="text-left sm:text-right px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 transition group shrink-0">
+              <div class="text-[10px] font-bold text-blue-600 uppercase">주요 입법안 보기</div>
+              <div class="text-xs font-bold text-slate-900 group-hover:text-blue-700 mt-0.5">${member.keyBillTitle}</div>
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // Lawmaker Profile Card Modal
+    // =========================================================================
+    function toggleAllPledges() {
+      const box = document.getElementById('extraPledges');
+      const btn = document.getElementById('togglePledgesBtn');
+      if (!box || !btn) return;
+      const isHidden = box.classList.contains('hidden');
+      box.classList.toggle('hidden');
+      btn.textContent = isHidden ? '주요 공약만 접기 ▲' : btn.dataset.expandLabel;
+    }
+
+    function togglePledgeDetail(idx) {
+      const el = document.getElementById(`pledge-detail-${idx}`);
+      if (!el) return;
+      el.classList.toggle('hidden');
+    }
+
+    function openMemberModal(memberName) {
+      const cleanName = (memberName || '').replace(' 의원', '').trim();
+      if (!cleanName || cleanName.includes('확인중') || cleanName.includes('간사(')) {
+        showToast('해당 위원회 의원 상세 정보는 동기화 대기 중입니다.');
+        return;
+      }
+
+      const authoredBills = INITIAL_BILLS.filter(b =>
+        (b.sponsor && b.sponsor.name === cleanName) ||
+        (Array.isArray(b.coSponsors) && b.coSponsors.some(cs => cs.name === cleanName))
+      );
+
+      const fallbackParty = authoredBills[0]?.sponsor?.name === cleanName
+        ? authoredBills[0].sponsor.party
+        : (authoredBills[0]?.coSponsors?.find(cs => cs.name === cleanName)?.party || '무소속');
+
+      const profile = LAWMAKER_PROFILES[cleanName] || {
+        party: fallbackParty,
+        district: authoredBills[0]?.sponsor?.district || '대한민국 국회',
+        terms: '제22대 국회의원',
+        committee: authoredBills[0]?.committee || '상임위원회 소속',
+        birth: '공보물 연동 대기',
+        military: '병역사항 공보물 확인 중',
+        assets: '공직자윤리위원회 공개 내역 연동 대기',
+        tax: '납세·체납 실적 확인 중',
+        drunkDriving: '공직선거 후보자 공개 기준 확인 중',
+        criminalRecord: '전과기록 확인 중',
+        officePhone: '02-784-XXXX (동기화 대기)',
+        officeEmail: 'info@assembly.go.kr',
+        photo: `https://placehold.co/160x160/0f172a/ffffff?text=${encodeURIComponent(cleanName)}`,
+        fulfillmentRate: 68,
+        currentActivity: `제22대 국회 ${authoredBills[0]?.committee || '상임위원회'} 소속으로 의정활동 및 법안 심사를 진행 중입니다.`,
+        pamphletTitle: `제22대 총선 선거 공보물 — ${cleanName} 의원 핵심 공약`,
+        pledges: [
+          { title: '민생 경제 회복 및 지역 현안 예산 확보', status: '진행 중', progress: '관계부처 예산안 협의 및 상임위 검토 진행 중' },
+          { title: '소관 상임위원회 핵심 입법안 발의·통과 추진', status: '진행 중', progress: '법안 발의 및 소위 심사 일정 조율 중' },
+          { title: '지역 교통·생활 SOC 인프라 확충', status: '진행 중', progress: '지자체와 타당성 조사 및 기본계획 협의 중' },
+          { title: '청년·신혼부부 주거 및 일자리 지원 강화', status: '진행 중', progress: '주거·고용 패키지 사업 예산 검토 중' },
+          { title: '어르신 돌봄 및 공공의료 접근성 제고', status: '대기', progress: '추진 방안 수립 및 간담회 준비 중' },
+          { title: '소상공인·자영업자 경영안정 지원책 마련', status: '진행 중', progress: '현장 의견 수렴 및 개정안 준비 중' },
+          { title: '교육 환경 개선 및 미래 인재 양성 지원', status: '진행 중', progress: '교육청 연계 지원 사업 협의 중' },
+          { title: '탄소중립·기후위기 대응 지역 전환 사업', status: '대기', progress: '신규 공모사업 반영 검토 중' },
+          { title: '재난안전 예방 시스템 고도화 및 국비 확보', status: '진행 중', progress: '행안부 특교세 신청 및 검토 중' }
+        ],
+        news: [
+          { source: '뉴스', title: `${cleanName} 의원, 상임위 활동 및 법안 발의 현황 검색`, date: '2026-12-28', url: `https://search.naver.com/search.naver?query=${encodeURIComponent(cleanName + ' 의원')}` },
+          { source: '유튜브', title: `${cleanName} 의원 국회 발언 및 인터뷰 영상 모아보기`, date: '2026-12-20', url: `https://www.youtube.com/results?search_query=${encodeURIComponent(cleanName + ' 의원')}` }
+        ]
+      };
+
+      const mainPledges = profile.pledges.slice(0, 8);
+      const extraPledges = profile.pledges.slice(8);
+      const completedCount = profile.pledges.filter(p => p.status === '완료').length;
+      const totalPledges = profile.pledges.length;
+      const completedRate = totalPledges ? Math.round((completedCount / totalPledges) * 100) : 0;
+      const partyStyle = PARTY_COLORS[profile.party] || PARTY_COLORS['무소속'];
+      const syncBadge = document.getElementById('memberSyncBadge');
+      if (syncBadge) {
+        if (isAdminMode) {
+          syncBadge.classList.remove('hidden');
+          syncBadge.textContent = (autoUpdateConfig.memberPledges && autoUpdateConfig.memberNewsSns)
+            ? '관리자: 실시간 자동 업데이트 ON'
+            : '관리자: 일부 항목 수동 관리 OFF';
+        } else {
+          syncBadge.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('memberModalBody').innerHTML = `
+        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4 pb-4 border-b border-slate-200">
+          <img src="${profile.photo}" alt="${cleanName} 의원 프로필" onerror="this.src='https://placehold.co/160x160/1e293b/ffffff?text=${encodeURIComponent(cleanName)}'" class="w-20 h-20 rounded-2xl object-cover border border-slate-200 shadow-sm shrink-0" />
+          <div class="flex-1 w-full">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-xl font-extrabold text-slate-900">${cleanName} 의원</h3>
+              <span class="px-2 py-0.5 text-xs font-bold rounded border ${partyStyle.badge}">${profile.party}</span>
+              <span class="px-2 py-0.5 text-xs font-semibold rounded bg-slate-100 text-slate-600">${profile.terms}</span>
+            </div>
+            <p class="text-sm text-slate-600 mt-1">${profile.district} · ${profile.committee}</p>
+            <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+              <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700"><span class="font-bold text-slate-500">생년월일:</span> ${profile.birth || '공보물 연동 대기'}</div>
+              <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700"><span class="font-bold text-slate-500">병역사항:</span> ${profile.military || '확인 중'}</div>
+              <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 sm:col-span-2"><span class="font-bold text-slate-500">최근 신고 재산:</span> ${profile.assets || '공직자윤리위원회 공개 내역 연동 대기'}</div>
+              <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700"><span class="font-bold text-slate-500">의원실 전화:</span> ${profile.officePhone || '확인 중'}</div>
+              <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 truncate"><span class="font-bold text-slate-500">대표 이메일:</span> ${profile.officeEmail || '확인 중'}</div>
+            </div>
+            <div class="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px]">
+              <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700"><span class="font-bold text-slate-500">납세·체납:</span> ${profile.tax || '확인 중'}</div>
+              <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700"><span class="font-bold text-slate-500">음주운전:</span> ${profile.drunkDriving || '확인 중'}</div>
+              <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700"><span class="font-bold text-slate-500">전과기록:</span> ${profile.criminalRecord || '확인 중'}</div>
+            </div>
+            <div class="mt-3">
+              <div class="flex justify-between text-xs font-bold mb-1">
+                <span class="text-slate-700">공약 이행률 <span class="font-normal text-slate-400">(완료 ${completedCount}/${totalPledges}건 기준)</span></span>
+                <span class="text-blue-700">${completedRate}%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                <div class="bg-blue-600 h-full rounded-full vote-bar-transition" style="width: ${completedRate}%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-4 space-y-1">
+          <h4 class="text-xs font-bold text-blue-800 uppercase tracking-wide">현재 국회 활동</h4>
+          <p class="text-xs sm:text-sm text-blue-950 font-medium leading-relaxed">${profile.currentActivity || `${profile.committee} 소속 의정활동 수행 중`}</p>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-bold text-slate-900">선거 공보물 요약 (주요 ${mainPledges.length}대 공약)</h4>
+            ${isAdminMode ? `<span class="text-[11px] font-semibold text-slate-500">${autoUpdateConfig.memberPledges ? '자동 업데이트 ON' : '수동 편집'}</span>` : '<span class="text-[11px] text-slate-400">공약을 클릭하면 이행 과정이 펼쳐집니다</span>'}
+          </div>
+          <p class="text-xs font-semibold text-slate-600">${profile.pamphletTitle}</p>
+          <ul class="space-y-1.5">
+            ${mainPledges.map((p, idx) => `
+              <li class="bg-white border border-slate-200 rounded-lg overflow-hidden text-xs">
+                <button type="button" onclick="togglePledgeDetail(${idx})" class="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 transition">
+                  <span class="text-slate-800 font-medium"><strong class="text-slate-400 mr-1.5">${idx + 1}.</strong>${p.title}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${p.status === '완료' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (p.status === '대기' ? 'bg-slate-100 text-slate-600 border border-slate-200' : 'bg-amber-50 text-amber-700 border border-amber-200')}">${p.status}</span>
+                </button>
+                <div id="pledge-detail-${idx}" class="hidden px-3 py-2.5 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-600 leading-relaxed">
+                  <strong class="text-slate-800">이행 과정:</strong> ${p.progress || '세부 이행 경과 및 추진 일정 확인 중입니다.'}
+                </div>
+              </li>
+            `).join('')}
+          </ul>
+          ${extraPledges.length ? `
+            <ul id="extraPledges" class="hidden space-y-1.5 pt-1">
+              ${extraPledges.map((p, idx) => `
+                <li class="bg-white border border-slate-200 rounded-lg overflow-hidden text-xs">
+                  <button type="button" onclick="togglePledgeDetail(${idx + 8})" class="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 transition">
+                    <span class="text-slate-800 font-medium"><strong class="text-slate-400 mr-1.5">${idx + 9}.</strong>${p.title}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${p.status === '완료' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (p.status === '대기' ? 'bg-slate-100 text-slate-600 border border-slate-200' : 'bg-amber-50 text-amber-700 border border-amber-200')}">${p.status}</span>
+                  </button>
+                  <div id="pledge-detail-${idx + 8}" class="hidden px-3 py-2.5 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-600 leading-relaxed">
+                    <strong class="text-slate-800">이행 과정:</strong> ${p.progress || '세부 이행 경과 및 추진 일정 확인 중입니다.'}
+                  </div>
+                </li>
+              `).join('')}
+            </ul>
+            <button id="togglePledgesBtn" data-expand-label="전체 공약 펼치기 (+${extraPledges.length}개) ▼" onclick="toggleAllPledges()" class="w-full mt-1 py-2 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition">
+              전체 공약 펼치기 (+${extraPledges.length}개) ▼
+            </button>
+          ` : ''}
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="text-sm font-bold text-slate-900">주요 발의 법안 (${authoredBills.length}건)</h4>
+          ${authoredBills.length ? authoredBills.map(b => `
+            <button onclick="closeMemberModal(); closeCommitteeModal(); openModal('${b.id}')" class="w-full text-left p-3 bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 rounded-xl transition">
+              <div class="flex items-center gap-2 mb-0.5">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${STATUS_CONFIG[b.status].badge}">${b.statusLabel}</span>
+                <span class="text-[11px] text-slate-400">${b.committee}</span>
+              </div>
+              <div class="text-xs sm:text-sm font-bold text-slate-900">${b.title}</div>
+            </button>
+          `).join('') : '<p class="text-xs text-slate-500">현재 등록된 법안이 없습니다.</p>'}
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-bold text-slate-900">최신 뉴스 · 인터뷰 · SNS · 유튜브</h4>
+            ${isAdminMode ? `<span class="text-[11px] font-semibold text-slate-500">${autoUpdateConfig.memberNewsSns ? '자동 업데이트 ON' : '수동 편집'}</span>` : ''}
+          </div>
+          <div class="space-y-2">
+            ${profile.news.map(n => `
+              <a href="${n.url || '#'}" target="_blank" rel="noopener noreferrer" class="block bg-white border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 rounded-lg p-3 text-xs transition group">
+                <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                  <span class="font-bold text-blue-600">${n.source}</span>
+                  <span class="flex items-center gap-1">${n.date} <i data-lucide="external-link" class="w-3 h-3 text-slate-400 group-hover:text-blue-600"></i></span>
+                </div>
+                <div class="text-slate-800 group-hover:text-blue-800 font-medium">${n.title}</div>
+              </a>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('memberModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeMemberModal() {
+      document.getElementById('memberModal').classList.add('hidden');
+      if (document.getElementById('detailModal').classList.contains('hidden') && document.getElementById('committeeModal').classList.contains('hidden')) {
+        document.body.style.overflow = '';
+      }
+    }
+
+    // =========================================================================
+    // Admin Mode Modal
+    // =========================================================================
+    function openAdminModal() {
+      renderAdminModal();
+      document.getElementById('adminModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeAdminModal() {
+      document.getElementById('adminModal').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function toggleAutoUpdateItem(key) {
+      autoUpdateConfig[key] = !autoUpdateConfig[key];
+      saveAutoUpdateConfig();
+      renderAdminModal();
+      showToast(autoUpdateConfig[key] ? '자동 업데이트가 활성화되었습니다.' : '수동 관리 모드로 전환되었습니다.');
+    }
+
+    function triggerManualSync() {
+      autoUpdateConfig.lastSyncedAt = new Date().toLocaleString('ko-KR');
+      saveAutoUpdateConfig();
+      renderAdminModal();
+      render();
+      showToast('모든 활성 항목을 최신 상태로 동기화했습니다.');
+    }
+
+    function downloadIndexHtml() {
+      try {
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'index.html';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('index.html 파일이 다운로드되었습니다. 폴더에 넣어 배포하세요!');
+      } catch (e) {
+        showToast('다운로드 중 오류가 발생했습니다.');
+      }
+    }
+
+    function renderAdminModal() {
+      const items = [
+        { key: 'bills', title: '법안 목록 · 입법 진행 상태', desc: '제22대 국회 의안정보 및 계류/통과/시행 상태 자동 반영' },
+        { key: 'committees', title: '상임위·특위 구성원 배치도', desc: '위원회별 위원장, 간사 및 소속 위원 명단 자동 동기화' },
+        { key: 'memberPledges', title: '의원 선거 공보물 · 공약 이행률', desc: '공약 달성 여부 및 이행률 지표 자동 갱신' },
+        { key: 'memberNewsSns', title: '의원 뉴스 · SNS 활동 피드', desc: '최신 언론 보도 및 공식 SNS 활동 내역 자동 수집' }
+      ];
+
+      document.getElementById('adminModalBody').innerHTML = `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex items-center justify-between gap-3">
+          <div class="text-xs">
+            <div class="font-bold text-slate-800">마지막 동기화 시각</div>
+            <div class="text-slate-500 mt-0.5">${autoUpdateConfig.lastSyncedAt}</div>
+          </div>
+          <button onclick="triggerManualSync()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition shrink-0">
+            지금 동기화
+          </button>
+        </div>
+
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-xs">
+            <div class="font-bold text-blue-900">베타 사이트 배포용 파일 내려받기</div>
+            <div class="text-blue-700 mt-0.5">내려받은 <strong>index.html</strong>을 새 폴더에 넣어 Netlify Drop에 올리세요.</div>
+          </div>
+          <button onclick="downloadIndexHtml()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition shrink-0">
+            index.html 저장
+          </button>
+        </div>
+
+        <div class="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+          ${items.map(it => {
+            const on = Boolean(autoUpdateConfig[it.key]);
+            return `
+              <div class="p-4 bg-white flex items-center justify-between gap-4">
+                <div>
+                  <div class="text-sm font-bold text-slate-900">${it.title}</div>
+                  <div class="text-xs text-slate-500 mt-0.5">${it.desc}</div>
+                </div>
+                <label class="inline-flex items-center gap-2 cursor-pointer shrink-0">
+                  <input type="checkbox" ${on ? 'checked' : ''} onchange="toggleAutoUpdateItem('${it.key}')" class="w-4 h-4 accent-emerald-600 rounded" />
+                  <span class="text-xs font-bold ${on ? 'text-emerald-700' : 'text-slate-400'}">${on ? '자동 ON' : '수동 OFF'}</span>
+                </label>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+          ※ 자동 업데이트를 해제(수동 OFF)한 항목은 관리자가 직접 수정한 값을 보호하며 자동 덮어쓰기를 수행하지 않습니다.
+        </p>
+      `;
+    }
+
+    // =========================================================================
+    // Stats Summary View
+    // =========================================================================
+    function renderStats() {
+      const total = INITIAL_BILLS.length;
+      const pending = INITIAL_BILLS.filter(b => b.status === 'pending').length;
+      const passed = INITIAL_BILLS.filter(b => b.status === 'passed').length;
+      const active = INITIAL_BILLS.filter(b => b.status === 'active').length;
+      const rejected = INITIAL_BILLS.filter(b => b.status === 'rejected').length;
+
+      document.getElementById('statsCards').innerHTML = [
+        { label: '전체 법안', status: 'all', value: total, color: 'text-slate-900' },
+        { label: '위원회 계류', status: 'pending', value: pending, color: 'text-amber-600' },
+        { label: '본회의 통과', status: 'passed', value: passed, color: 'text-blue-600' },
+        { label: '시행 중', status: 'active', value: active, color: 'text-emerald-600' },
+        { label: '폐기·대안반영', status: 'rejected', value: rejected, color: 'text-slate-500' }
+      ].map(c => `
+        <button onclick="navigateFromStats('${c.status}', 'all')" class="text-left border border-slate-200 rounded-xl p-4 bg-slate-50/50 hover:bg-blue-50/60 hover:border-blue-300 transition group">
+          <div class="text-xs font-semibold text-slate-500 group-hover:text-blue-700">${c.label}</div>
+          <div class="text-2xl font-extrabold mt-1 ${c.color}">${c.value}건</div>
+        </button>
+      `).join('');
+
+      document.getElementById('statsStatusBars').innerHTML = [
+        { label: '위원회 계류', status: 'pending', count: pending, color: 'bg-amber-500' },
+        { label: '본회의 통과', status: 'passed', count: passed, color: 'bg-blue-500' },
+        { label: '시행 중', status: 'active', count: active, color: 'bg-emerald-500' },
+        { label: '폐기·대안반영', status: 'rejected', count: rejected, color: 'bg-slate-400' }
+      ].map(item => {
+        const pct = total ? Math.round((item.count / total) * 100) : 0;
+        return `
+          <button onclick="navigateFromStats('${item.status}', 'all')" class="w-full text-left group p-1.5 -mx-1.5 rounded-lg hover:bg-white transition">
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span class="text-slate-700 group-hover:text-blue-700 transition">${item.label}</span>
+              <span class="text-slate-500">${item.count}건 (${pct}%)</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+              <div class="${item.color} h-full rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      const commMap = {};
+      INITIAL_BILLS.forEach(b => {
+        commMap[b.committee] = (commMap[b.committee] || 0) + 1;
+      });
+      document.getElementById('statsCommitteeBars').innerHTML = Object.entries(commMap).map(([name, count]) => {
+        const pct = total ? Math.round((count / total) * 100) : 0;
+        return `
+          <button onclick="navigateFromStats('all', '${name}')" class="w-full text-left group p-1.5 -mx-1.5 rounded-lg hover:bg-white transition">
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span class="text-slate-700 group-hover:text-blue-700 transition">${name}</span>
+              <span class="text-slate-500">${count}건</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+              <div class="bg-slate-800 group-hover:bg-blue-600 h-full rounded-full transition" style="width: ${pct}%"></div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      saveAutoUpdateConfig();
+      applyAdminModeUI();
+      render();
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
